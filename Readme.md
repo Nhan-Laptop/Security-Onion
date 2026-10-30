@@ -237,6 +237,20 @@ timeline
        ↓
 case
 ```
+**Hai cách triển khai** (cùng một kịch bản, khác môi trường):
+
+| | Container, inline | VMware, out-of-band (Supershy) |
+|---|---|---|
+| Attacker | container `attacker` `10.10.0.10` | Linux/Kali `192.168.100.50` |
+| Mục tiêu | container `sshhost` `10.10.0.30` | Metasploitable 2 `192.168.100.188` |
+| Cách sensor thấy traffic | Đi xuyên qua `br-inline` | `VMnet2` promiscuous vSwitch → NIC sniffing `ens34` |
+| Host view | Elastic Agent trong container (`system.auth`) | `/var/log/auth.log` trên Metasploitable 2 |
+| Script | lệnh `docker exec` hoặc script bên phải | [`src/scenarios/s2/auth_attack_simulation.sh`](src/scenarios/s2/auth_attack_simulation.sh) |
+
+ATT&CK: **T1110 — Brute Force**, sub-technique **T1110.001 — Password Guessing**. Tài liệu đầy đủ của bản VMware: [`src/scenarios/s2/readme.md`](src/scenarios/s2/readme.md).
+
+Điểm nhấn: SSH được mã hóa nên Zeek chỉ thấy kết nối tới cổng 22 và banner; auth log mới cho biết user bị dò và kết quả `Failed password`. Đây là giá trị của hai lớp giám sát (network + host).
+
 ### Scenario 3 — Suspicious Web Activity
 ```
 Kali / Client
@@ -304,6 +318,18 @@ có thể tạo một harmless test event, chẳng hạn một hành vi PowerShe
 Điều này chứng minh:
 
 - Threat Hunting không chỉ dựa vào network packet.
+
+Triển khai của nhóm (Supershy) trên VMware, tài liệu đầy đủ ở [`src/scenarios/s4/readme.md`](src/scenarios/s4/readme.md):
+
+- **Topology:** Security Onion làm Fleet Server `192.168.182.10` (cổng 8220); Windows Endpoint `192.168.182.20` cài Elastic Agent và Sysmon.
+- **Sysmon:** Event ID 1 (Process Creation, có command line, parent, hash), 3 (Network Connection), 11 (File Create).
+- **Firewall Security Onion 3.3:** mặc định chặn cổng 443 và 8220; mở bằng `sudo so-firewall includehost analyst <CIDR> --apply` và `sudo so-firewall includehost fleet <CIDR> --apply` (không dùng `so-allow` cũ). Lệnh cài agent cần cờ `--insecure` vì chứng chỉ tự ký trong lab.
+- **Mô phỏng:** [`endpoint_simulation.ps1`](src/scenarios/s4/endpoint_simulation.ps1) (Windows) và [`endpoint_simulation.sh`](src/scenarios/s4/endpoint_simulation.sh) (Linux): lệnh PowerShell có marker `SO-LAB-POWERSHELL`, lệnh mã hóa Base64 (`-EncodedCommand`), thu thập thông tin hệ thống.
+- **ATT&CK:** T1059.001 (PowerShell), T1082 (System Information Discovery).
+- **Truy vấn Hunt:** `event.code:1 AND process.command_line:*SO-LAB-POWERSHELL*`.
+
+Trong lab inline, nối Windows VM vào `br-int` (`10.10.0.50/24`); xem ghi chú trong [`scenarios_step_by_step.md`](scenarios_step_by_step.md), Scenario 4.
+
 
 
 ### Scenario 5 — Network Visibility (inline, containers)
@@ -424,13 +450,23 @@ Conclusion
 | Scenario | Attack Technique | MITRE ATT&CK ID | Security Onion Data Source | Primary Detection / Artifact |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. Reconnaissance** | Network Service Scanning | `T1046` | Zeek (`conn.log`), Suricata | NIDS Alert + High Volume SYN Packets |
-| **2. Auth Attack** | Brute Force / Password Spray | `T1110` | Elastic Agent (Sysmon/Auth log) | Event ID 4625 (Windows) / `sshd` failure |
+| **2. Auth Attack** | Brute Force / Password Guessing | `T1110`, `T1110.001` | Zeek (`conn`, `ssh`) + Elastic Agent / `auth.log` | Event ID 4625 (Windows) / `sshd` `Failed password` |
 | **3. Web Attack** | Exploit Public-Facing App | `T1190` | Zeek (`http.log`), Suricata | HTTP 4xx/5xx errors, SQLi/XSS Payloads |
-| **4. Endpoint Execution** | Command and Scripting Interpreter (PowerShell) | `T1059.001` | Elastic Agent (Process Tracking) | Event ID 4688 / Sysmon Event ID 1 |
+| **4. Endpoint Execution** | Command and Scripting Interpreter (PowerShell), System Information Discovery | `T1059.001`, `T1082` | Elastic Agent + Sysmon | Event ID 4688 / Sysmon Event ID 1, 3, 11 |
 | **5. Network Visibility** | Baseline telemetry (không phải kỹ thuật tấn công) | `N/A` | Zeek (`conn.log`, `http.log`), Suricata, PCAP qua đường inline | Zeek event EXT→INT + PCAP; traffic cùng segment không xuất hiện |
 | **6. Host Visibility** | Valid Accounts / Unix Shell | `T1078`, `T1059.004` | Elastic Agent (`system.auth`, process) | Đăng nhập SSH thành công: user + source IP + tiến trình trên host |
 | **7. Honeypot** | Honeypot Trigger | `DS0028` | OpenCanary Integration | Unauthorized Service Connection Alert |
 
+
+## Tài liệu và script theo scenario
+
+| Scenario | Tài liệu chi tiết | Script / bằng chứng |
+|---|---|---|
+| 1. Network Scanning | [`src/scenarios/s1/readme.md`](src/scenarios/s1/readme.md) | `scenario1-metasploitable-scan.txt` |
+| 2. Auth Attack (VMware) | [`src/scenarios/s2/readme.md`](src/scenarios/s2/readme.md) | `auth_attack_simulation.sh` |
+| 4. Endpoint Detection (VMware) | [`src/scenarios/s4/readme.md`](src/scenarios/s4/readme.md) | `endpoint_simulation.ps1`, `endpoint_simulation.sh` |
+| 1–7 (lab inline, containers) | [`scenarios_step_by_step.md`](scenarios_step_by_step.md) | Dựng lab ở mục 3 của file này |
+| Trạng thái, rủi ro, điểm chưa xác minh | [`scenarios_report.md`](scenarios_report.md) | n/a |
 
 ## Hiện thực
 
