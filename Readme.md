@@ -60,6 +60,8 @@ Security Onion giải quyết bằng cách kết hợp network telemetry, endpoi
 | **Kibana**                        | Advanced analytics    | Deep investigation                   |
 | **CyberChef**                     | Analyst utility       | Decode/analyze data                  |
 | **Attack Navigator**              | ATT&CK view           | Mapping attack behavior              |
+| **Docker containers**             | Lab nhẹ               | attacker / web / ssh-host / canary   |
+| **Linux bridge + tc**             | Đường đi inline       | SO nằm trong đường đi của traffic    |
 
 Endpoint visibility dùng Elastic Agent + Elastic Fleet, trong đó Osquery có thể dùng để thực hiện live/scheduled queries.
 
@@ -91,7 +93,53 @@ flowchart TD
 ```
 Security Onion yêu cầu interface dùng để sniff traffic phải dành riêng cho sniffing và không có IP address; management interface mới là interface có IP.
 
-## Architecture  dành cho project 
+## Inline vs Out-of-band
+
+| Tiêu chí | Out-of-band (SPAN / TAP / mirror) | Inline (in-path) |
+| --- | --- | --- |
+| Vị trí sensor | Nhận **bản copy** của traffic | Nằm **trên đường đi** của traffic |
+| Nếu sensor chết | Mạng vẫn chạy, chỉ mất khả năng quan sát | Mạng đứt (fail-closed) trừ khi có bypass |
+| Sensor thấy gì | Những gì switch/hypervisor copy sang | Mọi frame **đi qua** sensor, không thấy traffic cùng segment |
+| Rủi ro | Mirror thiếu một chiều, mất packet khi quá tải | Thêm độ trễ, là single point of failure |
+| Trong đồ án này | Lần chạy đầu của Scenario 1 (`tc mirror` ở host) | **Mô hình chính** cho các scenario còn lại |
+
+> **Lưu ý về phạm vi "inline":** Security Onion được thiết kế cho giám sát thụ động (interface sniffing không có IP, Suricata đọc từ `bond0`). Theo các thảo luận cộng đồng, Security Onion không có chế độ IPS/drop chính thức; cần đối chiếu lại với tài liệu 3.x trước khi khẳng định trong báo cáo. Vì vậy "inline" ở đây nghĩa là **in-path**: traffic bắt buộc đi xuyên qua VM Security Onion qua một L2 bridge, nhưng việc phát hiện vẫn là IDS (alert, không drop).
+
+## Architecture dành cho project (inline + containers)
+
+Lab dựng bằng container để nhẹ; chỉ có Security Onion (và Windows ở Scenario 4) là VM. Hai segment `EXT` và `INT` chỉ nối với nhau **qua** Security Onion.
+
+```mermaid
+flowchart LR
+    ATT["attacker<br/>container<br/>10.10.0.10"] --- BREXT["br-ext<br/>EXT segment"]
+    BREXT --- NIC1
+    subgraph SO ["Security Onion VM - inline"]
+        NIC1["enp8s0"] --- BRI["br-inline<br/>L2 bridge, không IP"] --- NIC2["enp9s0"]
+        BRI -.->|"tc mirred ingress"| TAP["tap-s0 / tap-s1"]
+        TAP --> BOND["bond0<br/>Suricata, Zeek, PCAP"]
+    end
+    NIC2 --- BRINT["br-int<br/>INT segment"]
+    BRINT --- WEB["web<br/>10.10.0.20"]
+    BRINT --- SSH["sshhost<br/>10.10.0.30"]
+    BRINT --- CAN["canary<br/>10.10.0.40"]
+    ANALYST["Analyst"] -->|"HTTPS, management enp1s0<br/>192.168.122.10"| SOC["SOC Console"]
+    SO --- SOC
+    style SO fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    style SOC fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+```
+
+| Thành phần | Địa chỉ | Vai trò |
+|---|---|---|
+| `attacker` (container, segment EXT) | `10.10.0.10/24` | Sinh traffic: nmap, curl, ssh |
+| `web` (container nginx, segment INT) | `10.10.0.20/24` | Mục tiêu web (Scenario 1, 3, 5) |
+| `sshhost` (container, segment INT) | `10.10.0.30/24` | Mục tiêu SSH + Elastic Agent (Scenario 2, 6) |
+| `canary` (container OpenCanary, segment INT) | `10.10.0.40/24` | Honeypot (Scenario 7) |
+| Windows VM (tùy chọn, segment INT) | `10.10.0.50/24` | Endpoint (Scenario 4) |
+| Security Onion management | `192.168.122.10` | SOC, Fleet, tách khỏi đường dữ liệu |
+
+Mặt phẳng quản lý (management) tách khỏi đường dữ liệu: container `sshhost` có thêm eth0 trên Docker bridge để agent về được `192.168.122.10`, còn traffic tấn công chỉ đi qua đường inline `10.10.0.0/24`. Các lệnh dựng chi tiết nằm ở [`scenarios_step_by_step.md`](scenarios_step_by_step.md), mục 3.
+
+## Architecture tham chiếu (out-of-band, SPAN/TAP) 
 
 
 ```mermaid
@@ -160,7 +208,7 @@ Kali
    │
    │ repeated failed login
    ▼
-Ubuntu Server
+sshhost (container)
    │
    ├── auth log
    └── network connection
@@ -258,40 +306,41 @@ có thể tạo một harmless test event, chẳng hạn một hành vi PowerShe
 - Threat Hunting không chỉ dựa vào network packet.
 
 
-### Scenario 5 — File Transfer + PCAP Investigation
+### Scenario 5 — Network Visibility (inline, containers)
 
 ```
-Host A
-  │
-  │ benign test file
-  ▼
-Host B
-  │
-  ▼
-Network traffic
-  │
-  ├── Zeek metadata
-  ├── Suricata
-  └── PCAP
-```
-Sau đó analyst:
-```
-Hunt
- ↓
-identify connection
- ↓
-pivot to PCAP
- ↓
-inspect stream
- ↓
-document evidence
- ↓
-Case
+attacker (EXT) ──► [ enp8s0 ─ br-inline ─ enp9s0 ] ──► web (INT)
+                         Security Onion
+                          ├── Zeek: conn / http
+                          ├── Suricata: alert
+                          └── PCAP
 ```
 
-Security Onion 3 dùng Suricata để ghi full packet capture và SOC cho phép pivot từ Alerts/Dashboards/Hunt sang PCAP.
+Mục tiêu: chứng minh **Security Onion thấy gì và không thấy gì** khi nằm inline.
 
-### Scenario 6 — Honeypot
+- Thấy: mọi kết nối **đi qua** sensor (EXT → INT), metadata HTTP, alert, packet.
+- Không thấy: traffic giữa hai container cùng segment INT (không đi qua sensor); nội dung payload đã mã hóa.
+- Fail-closed: tắt `br-inline` thì `attacker` mất kết nối tới `web`, chứng minh sensor thực sự nằm trên đường đi.
+
+Chuỗi điều tra: `Hunt (zeek.conn / zeek.http) → Alerts → PCAP → Case`.
+
+### Scenario 6 — Host Visibility (containers + Elastic Agent)
+
+```
+attacker ── SSH hợp lệ ──► sshhost (container)
+                              │
+                              ├── system.auth: user, source.ip, outcome
+                              ├── process / socket trên host
+                              └── Elastic Agent ──► Security Onion
+```
+
+Mục tiêu: chỉ ra thông tin mà network sensor **không thể** có. Phiên SSH được mã hóa nên Zeek chỉ thấy kết nối tới port 22; còn host cho biết user nào đăng nhập, từ IP nào, đã chạy tiến trình gì, mở cổng nào.
+
+Khác Scenario 2 (nhiều lần đăng nhập thất bại): Scenario 6 dùng một phiên đăng nhập **thành công**, rồi đối chiếu bảng *Network view* và *Host view* của cùng một sự kiện.
+
+Giới hạn: container dùng chung kernel với host, nên chỉ quan sát được log/tiến trình trong container và chỉ dùng System integration; không thay thế Elastic Defend trên máy thật như Scenario 4.
+
+### Scenario 7 — Honeypot (canary container)
 
 ```
               DMZ
@@ -378,11 +427,26 @@ Conclusion
 | **2. Auth Attack** | Brute Force / Password Spray | `T1110` | Elastic Agent (Sysmon/Auth log) | Event ID 4625 (Windows) / `sshd` failure |
 | **3. Web Attack** | Exploit Public-Facing App | `T1190` | Zeek (`http.log`), Suricata | HTTP 4xx/5xx errors, SQLi/XSS Payloads |
 | **4. Endpoint Execution** | Command and Scripting Interpreter (PowerShell) | `T1059.001` | Elastic Agent (Process Tracking) | Event ID 4688 / Sysmon Event ID 1 |
-| **5. Exfiltration** | Exfiltration Over Unencrypted Non-Application Protocol | `T1048.003` | Zeek (`files.log`), Suricata, PCAP | Extracted File Hash + PCAP Stream |
-| **6. Honeypot** | Honeypot Trigger | `DS0028` | OpenCanary Integration | Unauthorized Service Connection Alert |
+| **5. Network Visibility** | Baseline telemetry (không phải kỹ thuật tấn công) | `N/A` | Zeek (`conn.log`, `http.log`), Suricata, PCAP qua đường inline | Zeek event EXT→INT + PCAP; traffic cùng segment không xuất hiện |
+| **6. Host Visibility** | Valid Accounts / Unix Shell | `T1078`, `T1059.004` | Elastic Agent (`system.auth`, process) | Đăng nhập SSH thành công: user + source IP + tiến trình trên host |
+| **7. Honeypot** | Honeypot Trigger | `DS0028` | OpenCanary Integration | Unauthorized Service Connection Alert |
 
 
-## Hiện thực 
+## Hiện thực
+
+### Hiện thực chính: inline với containers
+
+Thứ tự dựng (lệnh đầy đủ trong [`scenarios_step_by_step.md`](scenarios_step_by_step.md), mục 3):
+
+1. **Host:** tạo hai bridge không IP `br-ext`, `br-int`; mở `DOCKER-USER` để frame cùng bridge không bị chặn.
+2. **VM Security Onion:** gắn thêm hai NIC virtio, lần lượt vào `br-ext` và `br-int` (`enp8s0`, `enp9s0`).
+3. **Trong VM:** gộp hai NIC vào `br-inline` (L2 bridge, không IP), rồi dùng `tc mirred` ở ingress của cả hai NIC sang cặp `veth` `tap-s0`/`tap-s1`; `tap-s1` được thêm vào `bond0` làm interface sniffing.
+4. **Containers:** `attacker` ở `br-ext`; `web`, `sshhost`, `canary` ở `br-int`, cùng subnet `10.10.0.0/24`.
+5. **Kiểm tra:** `ping` từ `attacker` tới `web` phải đi qua `br-inline`, và `tcpdump -i bond0` trong VM phải thấy traffic đó.
+
+> Phần `bond0` và `veth` là cách ghép vào pipeline sniffing của Security Onion; cần xác minh trên bản 3.3.0 trước khi ghi "đã hoàn thành".
+
+### Phụ lục A — Lần chạy đầu: out-of-band (Metasploitable VM + tc mirror) 
 
 1. Tạo VM từ `metasploitable2.qcow2`.
 2. Metasploitable 2 cũ không boot được khi disk dùng VirtIO; VM rơi vào `(initramfs)` và chỉ thấy `lo`.
@@ -390,7 +454,7 @@ Conclusion
 4. Đổi NIC sang **e1000**.
 5. Nối NIC duy nhất vào **`lab-net`**, không nối `default`/bridged.
 
-### Trên máy host 
+#### Trên máy host 
 Trên host:
 
 ```bash
@@ -410,7 +474,7 @@ Kiểm tra target sống:
 ping -c 3 192.168.100.188
 ```
 
-### Xác định tap 
+#### Xác định tap 
 
 xem interface của meta: 
 ```
@@ -450,7 +514,7 @@ Trong VM Security Onion chạy:
  ![alt text](image.png)
 
 
-### Dùng tap để mirror
+#### Dùng tap để mirror
 
 Sau khi xác định:
 
@@ -459,7 +523,7 @@ Sau khi xác định:
   SO sniffing tap: vnet1
 ```
 
-Mirror traff2ic:
+Mirror traffic:
 
 ```bash
   sudo tc qdisc add dev vnet2 clsact
@@ -477,8 +541,8 @@ Mirror traff2ic:
 Kiểm tra:
 
 ```bash
-  sudo tc -s filter show dev vnet5 ingress
-  sudo tc -s filter show dev vnet5 egress
+  sudo tc -s filter show dev vnet2 ingress
+  sudo tc -s filter show dev vnet2 egress
 ```
 
 ```

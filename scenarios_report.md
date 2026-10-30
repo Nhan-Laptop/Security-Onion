@@ -12,12 +12,25 @@ Tài liệu đi kèm `Readme.md`, dùng để ghi nhận kết quả thực nghi
 | 2 | Authentication Attack Simulation | Chưa thực hiện trong phiên này |
 | 3 | Suspicious Web Activity | Chưa thực hiện trong phiên này |
 | 4 | Endpoint Detection | Chưa thực hiện trong phiên này |
-| 5 | File Transfer + PCAP Investigation | Chưa thực hiện trong phiên này |
-| 6 | Honeypot | Chưa thực hiện trong phiên này |
+| 5 | Network Visibility (inline, containers) | Chưa thực hiện; thay cho "File Transfer + PCAP" cũ |
+| 6 | Host Visibility (containers + Elastic Agent) | Chưa thực hiện; scenario mới |
+| 7 | Honeypot | Chưa thực hiện (trước đây đánh số 6) |
 
 Các mục hướng dẫn bên dưới không đồng nghĩa với việc đã thực hiện thành công. Chỉ đánh dấu hoàn thành khi có bằng chứng tương ứng.
 
-> **Runbook ngắn cho cả 6 scenario:** xem [`scenarios_step_by_step.md`](scenarios_step_by_step.md).
+> **Runbook cho cả 7 scenario và cách dựng lab inline:** xem [`scenarios_step_by_step.md`](scenarios_step_by_step.md).
+
+### Thay đổi mô hình triển khai
+
+| | Đã chạy (Scenario 1, lần đầu) | Mô hình mục tiêu |
+|---|---|---|
+| Vị trí Security Onion | Out-of-band: nhận bản copy từ `tc mirror` ở host | Inline (in-path): traffic đi xuyên qua `br-inline` trong VM |
+| Máy tấn công / mục tiêu | Kali host, Metasploitable VM | Containers `attacker`, `web`, `sshhost`, `canary` |
+| Mạng | `lab-net` `192.168.100.0/24` | `br-ext` / `br-int`, `10.10.0.0/24` |
+
+Mọi kết quả trong mục 2–3 của tài liệu này thuộc **mô hình out-of-band**. Khi báo cáo phải ghi rõ, và không dùng chúng làm bằng chứng cho mô hình inline cho đến khi chạy lại.
+
+Về từ "inline": Security Onion không có chế độ IPS/drop chính thức (theo thảo luận cộng đồng; cần đối chiếu tài liệu 3.x). Inline ở đây là **in-path** với phát hiện kiểu IDS, không chặn traffic.
 
 ---
 
@@ -41,7 +54,7 @@ Nmap scan → traffic được mirror tới sensor → Zeek connection logs
 
 Các phần Suricata alert, PCAP trong SOC và Case còn cần hoàn thiện.
 
-### 2.2. Mô hình thực nghiệm thực tế
+### 2.2. Mô hình thực nghiệm thực tế (out-of-band)
 
 Để giảm số lượng VM, dùng Kali trên máy host làm máy quét và chính IP quản lý Security Onion làm mục tiêu.
 
@@ -215,3 +228,59 @@ Nếu trường có mặt, kiểm tra `zeek.conn.conn_state`. `S0` thường là
 **Lưu ý:** biểu tượng tam giác xanh trong Hunt không phải bằng chứng đã có alert Suricata.
 
 ---
+
+## 4. Kế hoạch Scenario 5 và 6 (inline, containers)
+
+Hai scenario này thay cho "File Transfer + PCAP Investigation" cũ. Các lệnh dựng lab và từng bước nằm trong [`scenarios_step_by_step.md`](scenarios_step_by_step.md), mục 3, Scenario 5 và Scenario 6. **Chưa có scenario nào trong hai scenario này được chạy.**
+
+### 4.1. Scenario 5 — Network Visibility
+
+**Câu hỏi:** Khi Security Onion nằm inline, nó thấy gì và không thấy gì?
+
+| Kiểm tra | Cách làm | Kết quả mong đợi | Kết quả thực tế |
+|---|---|---|---|
+| EXT → INT được thấy | `curl`, `nmap` từ `attacker` tới `web` | Có `zeek.conn`, `zeek.http` | Chưa chạy |
+| Cùng segment không được thấy | `curl` từ `sshhost` tới `web` với User-Agent `SO-LAB-EASTWEST` | Không có event | Chưa chạy |
+| Fail-closed | `ip link set br-inline down` | `attacker` mất kết nối tới `web` | Chưa chạy |
+| PCAP | Pivot từ event HTTP | Thấy request có `SO-LAB-NET` | Chưa chạy |
+| Suricata alert | Nmap từ `attacker` | Có thể có; không đảm bảo | Chưa chạy |
+
+### 4.2. Scenario 6 — Host Visibility
+
+**Câu hỏi:** Host cho biết gì mà network sensor không biết?
+
+| Câu hỏi | Network view (Zeek) | Host view (Elastic Agent) | Thực tế |
+|---|---|---|---|
+| Ai kết nối? | `10.10.0.10` | `10.10.0.10` | Chưa chạy |
+| Tài khoản nào? | Không biết | `labuser` | Chưa chạy |
+| Đã chạy lệnh gì? | Không biết (SSH mã hóa) | Tiến trình / marker file, nếu thu được | Chưa chạy |
+
+### 4.3. Bằng chứng cần thu
+
+- `cat /proc/net/bonding/bond0` có `tap-s1`.
+- `tcpdump` trên `br-inline` và `bond0` thấy traffic của `attacker`.
+- Ảnh Hunt cho từng truy vấn trong bảng ở trên, kèm khoảng thời gian.
+- Với đối chứng "cùng segment": ảnh Hunt **không có** kết quả.
+- Case ID cho mỗi scenario.
+
+## 5. Điểm chưa xác minh và rủi ro
+
+Những mục dưới đây là giả định trong thiết kế, **chưa được kiểm tra trên máy thật**. Không ghi vào báo cáo như sự thật cho đến khi có bằng chứng.
+
+| # | Giả định | Cách kiểm tra | Nếu sai |
+|---|---|---|---|
+| 1 | `veth` `tap-s1` thêm được vào `bond0` của Security Onion 3.3.0 | `cat /proc/net/bonding/bond0`; `tcpdump -i bond0` | Dùng công cụ chính thức để thêm interface sniffing, hoặc trỏ Suricata/Zeek vào interface khác theo tài liệu 3.x |
+| 2 | Mirror ingress của hai NIC cho mỗi packet đúng một lần | Đếm packet trên `tap-s1` với một `ping` đã biết số lượng | Nếu bị nhân đôi, giữ một hướng mirror hoặc lọc |
+| 3 | `iptables` trong VM Security Onion không chặn frame qua `br-inline` | `ping` EXT → INT; `bridge-nf-call-iptables` | Đặt `bridge-nf-call-iptables=0` hoặc thêm rule cho `br-inline` |
+| 4 | Docker `FORWARD DROP` không chặn frame trong `br-ext`/`br-int` trên host | `ping` EXT → INT | Thêm rule vào `DOCKER-USER` (đã nêu ở mục 3.1) |
+| 5 | libvirt không lọc frame có MAC khác MAC của VM | `tcpdump` ở `enp8s0` thấy frame vào nhưng `enp9s0` không thấy ra | Kiểm tra `nwfilter`, thêm `filterref` phù hợp |
+| 6 | Elastic Agent chạy được trong container, không cần systemd | Agent xuất hiện trong Hunt với `host.name: sshhost` | Chạy foreground, hoặc chuyển `auth.log` qua syslog (dataset `syslog`) |
+| 7 | Hostgroup firewall của Security Onion cho phép IP sau NAT của container | Agent enroll thành công | Thêm IP nguồn đúng vào hostgroup |
+| 8 | Không có chế độ IPS/drop chính thức | Đối chiếu tài liệu Security Onion 3.x | Nếu có, cân nhắc bổ sung kịch bản chặn; hiện tài liệu chỉ mô tả phát hiện |
+
+### Giới hạn của mô hình
+
+- Container dùng chung kernel với host: Scenario 6 chỉ chứng minh luồng log/telemetry, không đại diện cho endpoint thật.
+- Inline làm Security Onion thành điểm lỗi duy nhất: sensor dừng thì mạng EXT ↔ INT đứt.
+- Cấu hình `veth`, `tc`, `bridge` trong VM mất khi reboot; ghi lại khi khởi động lại lab.
+- Mật khẩu `LabPass-2026!` trong image `so-sshhost` chỉ dùng cho lab; không đưa image ra ngoài.
