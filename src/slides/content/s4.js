@@ -1,0 +1,98 @@
+// Scenario 4 — Endpoint Windows: Sysmon + Elastic Defend. Nguồn: src/scenarios/s4/
+const T = "0E8F83", A = "F2A33A", RED = "D8452B", INK = "0F1B2D", WH = "FFFFFF";
+const EV = "src/scenarios/s4/evidence/";
+
+module.exports = {
+  id: "s4",
+  section: "Scenario 4",
+  kicker: "SCENARIO 4 · ENDPOINT WINDOWS · SYSMON + ELASTIC DEFEND",
+  accent: RED,
+  slides: [
+    {
+      layout: "section",
+      n: "04",
+      title: "Endpoint Windows",
+      subtitle: "Lớp telemetry mà cảm biến mạng không thể có: Sysmon và EDR.",
+      tags: ["T1059.001", "Sysmon", "Elastic Defend", "Fleet"],
+      notes: "Kịch bản 4: máy Windows thật, hai lớp phát hiện chạy song song.",
+    },
+    {
+      layout: "figure",
+      stack: true,
+      title: "Kiến trúc: máy Windows trong hệ thống giám sát",
+      image: "assets/architecture-s4-endpoint.png",
+      maxH: 4.6,
+      takeaway: "Sysmon ghi command line; Elastic Defend đánh giá hành vi.",
+      notes: "Sơ đồ do nhóm dựng; đường telemetry đi qua Fleet chứ không qua sensor mạng.",
+    },
+    {
+      layout: "stats",
+      title: "Sysmon Event ID 1: lệnh marker",
+      stats: [
+        { value: "1004", label: "sự kiện event.code:1 trong 90 phút", fill: "EEF2F6", color: INK },
+        { value: "1590", label: "process event của Elastic Defend", fill: "EEF2F6", color: INK },
+        { value: "1", label: "kết quả khi Hunt lệnh marker", fill: T, ink: WH },
+      ],
+      statH: 1.9,
+      lines: [
+        "Message      : Process Create            (Event ID 1)",
+        "UtcTime      : 2026-11-29 08:31:20.398",
+        "User         : DESKTOP-A0IFTCS\\windows",
+        "ParentImage  : ...\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "CommandLine  : powershell.exe -NoProfile -Command \"Write-Output 'SO-LAB-POWERSHELL-MARKER-2026'\"",
+        "Hashes       : SHA256=B02EE54FB2EC6967338611...",
+      ],
+      size: 12,
+      takeaway: "Đây là thứ pcap không bao giờ có: nội dung lệnh chạy trên máy.",
+      notes: "Lệnh marker chạy trong PowerShell; Sysmon ghi nguyên command line, parent và hash.",
+    },
+    {
+      layout: "figure",
+      title: "SOC: Hunt lệnh marker",
+      image: EV + "s4-03-hunt-soc.png",
+      imageW: 7.7,
+      caption: "SOC → Hunt: Total Found = 1",
+      bullets: [
+        ["Query", 'event.code:1 AND process.command_line:*SO-LAB-POWERSHELL*'],
+        ["Kết quả", "1 sự kiện của DESKTOP-A0IFTCS"],
+        ["Cột", "timestamp · event.dataset · user.name · process.executable"],
+        ["Ý nghĩa", "telemetry đã về SOC và truy vấn được"],
+      ],
+      query: 'event.code:1 AND process.command_line:*SO-LAB-POWERSHELL*',
+      takeaway: "Một truy vấn, một kết quả: khớp đúng lần chạy trên máy.",
+      notes: "Ảnh chụp giao diện SOC thật.",
+    },
+    {
+      layout: "cards",
+      title: "EDR tự phát hiện hành vi",
+      chip: "Get-CimInstance -Namespace root\\SecurityCenter2 -ClassName AntiVirusProduct",
+      cards: [
+        { icon: "FaShieldHalved", color: RED, iconColor: WH, head: "Elastic Defend", sub: "Malicious Behavior Prevention",
+          big: "2 alert", bigColor: WH, bigLines: 1,
+          bullets: ["Suspicious Security Product Enumeration", "event.action: rule_detection"], fontSize: 14 },
+        { icon: "FaClock", color: "EEF2F6", iconColor: INK, head: "Thời điểm", sub: "cùng ngày chạy lab",
+          big: "08:57 · 09:12", bigColor: INK, bigLines: 1,
+          bullets: ["Host desktop-a0iftcs", "Process powershell.exe"], fontSize: 14 },
+      ],
+      takeaway: "Hành vi khác với lệnh marker — EDR bắt theo hành vi, không cần viết rule.",
+      notes: "Đây là điểm mạnh của kịch bản: EDR tự bắn alert khi tiến trình duyệt sản phẩm bảo mật.",
+    },
+    {
+      layout: "table",
+      title: "Hai lớp, một endpoint",
+      colW: [3.0, 4.6, 4.73],
+      head: ["", "Sysmon", "Elastic Defend (EDR)"],
+      rows: [
+        ["Câu trả lời", "Chạy cái gì, bằng lệnh nào", "Hành vi có đáng ngờ không"],
+        ["Dữ liệu", { t: "event.code:1 (winlog)", mono: true }, { t: "endpoint.events.process", mono: true }],
+        ["Alert", "Không — chỉ ghi nhận", { t: "Có: rule_detection", c: RED, b: true }],
+        ["Trong kịch bản", "Marker + command line + hash", "Suspicious Security Product Enumeration"],
+        ["Nếu tắt agent", { t: "Mất toàn bộ telemetry", c: RED, b: true }, { t: "Mất toàn bộ telemetry", c: RED, b: true }],
+      ],
+      rowH: 0.6,
+      fontSize: 15,
+      takeaway: "Cả hai đều không thể thay bằng phân tích gói tin — vì hành vi diễn ra trong máy.",
+      notes: "Kết luận: telemetry endpoint là mảnh ghép còn thiếu của một hệ IDS/NSM.",
+    },
+  ],
+};

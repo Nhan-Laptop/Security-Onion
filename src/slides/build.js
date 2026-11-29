@@ -7,14 +7,17 @@ const { opening, comparison } = require("./content/overview");
 const s1 = require("./content/s1");
 const s5 = require("./content/s5");
 const s6 = require("./content/s6");
+const s2 = require("./content/s2");
+const s3 = require("./content/s3");
+const s4 = require("./content/s4");
 
 buildDeck({
-  title: "Security Onion: Scenario 1, 5, 6",
+  title: "Security Onion: Scenario 1-6",
   author: "NT204 nhóm 10",
-  footer: "Security Onion · Scenario 1 · 5 · 6",
+  footer: "Security Onion · Scenario 1-6",
   root: path.join(__dirname, "..", ".."),
-  out: path.join(__dirname, "security-onion-s1-s5-s6.pptx"),
-  scenarios: [opening, s1, s5, s6, comparison],
+  out: path.join(__dirname, "security-onion-s1-s6.pptx"),
+  scenarios: [opening, s1, s2, s3, s4, s5, s6, comparison],
 })
   .then((r) => console.log(`=> ${r.out} (${r.slides} slide)`))
   .catch((e) => { console.error(e); process.exit(1); });
