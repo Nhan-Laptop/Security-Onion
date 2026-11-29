@@ -417,3 +417,25 @@ Nội dung 6 Case, đã đủ bằng chứng để điền:
 - Snapshot `before-passwd-reset` vẫn còn trên VM `secOnion`; xoá bằng `vmrun -T ws deleteSnapshot` khi đã chắc chắn.
 - **Console VNC không mật khẩu vẫn bật** trên `kali` (5903) và `Metasploitable` (5902). Đã thử gỡ tự động nhưng **bị chặn bởi sandbox** (ổ D chỉ đọc với phiên hiện tại), nên để lại. Chỉ truy cập được từ chính máy host (Windows firewall chặn từ ngoài). Muốn gỡ: tắt VM → xoá 2 dòng `RemoteDisplay.vnc.*` trong file .vmx → bật lại.
 - OpenCanary và HTTP server của Scenario 5 chạy dạng tiến trình tạm, đã dừng sau reboot; chạy lại theo §7.6 và §7.5 khi cần demo.
+
+## 7.9. Video demo (quay 2026-11-29)
+
+Năm video demo được quay trực tiếp từ console của VM Kali trong lúc chạy lại kịch bản thật (không dàn dựng lại
+bằng slide), sau đó ghép title/outro. Mỗi video đi theo một mạch: **hành vi → bằng chứng trên target → bằng chứng trên sensor**.
+
+| Video | Thời lượng | Kịch bản |
+|---|---|---|
+| `demo/scenario2_ssh_bruteforce_final.mp4` | 1:36 | 6 lần dò mật khẩu SSH → `Failed password` trong auth.log → `zeek.ssh` |
+| `demo/scenario3_suspicious_web_final.mp4` | 1:11 | request 404 có marker + UA `SO-LAB-TEST` → `zeek.http` |
+| `demo/scenario4_endpoint_detection_final.mp4` | 1:09 | marker + payload base64 → `endpoint.events.process` |
+| `demo/scenario5_file_transfer_final.mp4` | 1:20 | SHA256 khớp hai đầu → `zeek.http` + `zeek.file` |
+| `demo/scenario6_honeypot_final.mp4` | 1:13 | kết nối tới canary 2222/8081 → log OpenCanary `logtype 4000` → Zeek |
+
+**Lưu ý:** `*.mp4` nằm trong `.gitignore` của repo nên video **không** được commit; chúng nằm ở
+`demo/` (bản local) và `D:\securityonion\demo\final\` (bản gốc + frame). Tài liệu quay lại ở
+`demo/README.md`; script quay là `rec_s2.py … rec_s6.py` + `finalize.py` (dùng VNC của VM Kali,
+không cần OBS hay quay màn hình host).
+
+**Hạn chế của video:** phần "analyst view" dùng `so-elasticsearch-query` in kết quả ra console thay vì thao tác
+trên giao diện SOC — cùng dữ liệu, cùng index, nhưng không phải UI. Quay UI cần điều khiển chuột/bàn phím trên máy
+Windows host nên chưa làm trong phiên này.

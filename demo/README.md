@@ -1,0 +1,27 @@
+# Video demo các kịch bản (2026-11-29)
+
+Quay trực tiếp console của VM Kali (`tty3`, font Terminus 20x10, 1280x800) trong lúc chạy lại kịch bản thật,
+sau đó cắt ghép title/outro. Mỗi video đi theo một mạch: **hành vi → bằng chứng trên target → bằng chứng trên sensor**.
+
+| Video | Thời lượng | Nội dung |
+|---|---|---|
+| `scenario2_ssh_bruteforce_final.mp4` | 1:36 | 6 lần dò mật khẩu SSH, `Failed password` trong auth.log của target, rồi `zeek.ssh` trên sensor |
+| `scenario3_suspicious_web_final.mp4` | 1:11 | request 404 có marker + User-Agent `SO-LAB-TEST`, rồi `zeek.http` |
+| `scenario4_endpoint_detection_final.mp4` | 1:09 | marker + payload base64 trên endpoint, rồi `endpoint.events.process` (user, cmdline) |
+| `scenario5_file_transfer_final.mp4` | 1:20 | SHA256 khớp hai đầu, rồi `zeek.http` + `zeek.file` |
+| `scenario6_honeypot_final.mp4` | 1:13 | kết nối tới canary 2222/8081, log OpenCanary `logtype 4000`, rồi Zeek |
+
+Bản thô (không title) và frame nằm ở `D:\securityonion\demo\`.
+
+## Cách quay lại
+
+Cần: VM Kali bật VNC (`RemoteDisplay.vnc.port = 5903`), console `tty3` đã đăng nhập, và các script
+`~/demo/s2.sh .. s6.sh` trên Security Onion (đã có sẵn trong `~/demo/` của user `sup3rshy`).
+
+```bash
+python3 rec_s2.py      # quay + encode, xuất ra /mnt/d/securityonion/demo/*.mp4
+python3 finalize.py    # ghép title/outro tiếng Việt -> demo/final/*_final.mp4
+```
+
+Cơ chế: `rec.py` (chạy bằng Python trên Windows, nối VNC loopback) vừa gõ phím theo lịch vừa chụp khung hình;
+`mklib.py` sinh lịch gõ và gọi ffmpeg để encode.
