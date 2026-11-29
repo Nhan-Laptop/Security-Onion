@@ -10,7 +10,7 @@ Môi trường: lab VMware Workstation (Kali + Metasploitable + Security Onion),
 
 ## 4.4. Kịch Bản 2: SSH Authentication Attack
 
-*Xem Video Demo tại:* `demo/scenario2_ssh_alerts_final.mp4` (1:53)
+*Video demo:* bản quay cục bộ `demo/scenario2_ssh_alerts_final.mp4` (1:53). File `*.mp4` bị `.gitignore` loại nên không nằm trong repo — đưa lên Drive cùng báo cáo như Kịch bản 1.
 
 ### 4.4.1. Mục tiêu
 

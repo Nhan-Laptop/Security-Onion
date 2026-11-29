@@ -8,7 +8,7 @@ Bổ sung chương 4. Khung heading: 4.6.1 Mục tiêu, 4.6.2 Ngữ cảnh và M
 
 ## 4.6. Kịch Bản 4: Endpoint Windows với Sysmon và Elastic Defend
 
-*Xem Video Demo tại:* `demo/scenario4_windows_sysmon_final.mp4` (0:51)
+*Video demo:* bản quay cục bộ `demo/scenario4_windows_sysmon_final.mp4` (0:51). File `*.mp4` bị `.gitignore` loại nên không nằm trong repo — đưa lên Drive cùng báo cáo như Kịch bản 1.
 
 ### 4.6.1. Mục tiêu
 

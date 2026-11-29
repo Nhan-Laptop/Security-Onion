@@ -8,7 +8,7 @@ Bổ sung chương 4. Khung heading: 4.5.1 Mục tiêu, 4.5.2 Ngữ cảnh và M
 
 ## 4.5. Kịch Bản 3: Phát hiện tấn công web bằng signature
 
-*Xem Video Demo tại:* `demo/scenario3_web_alerts_final.mp4` (1:59)
+*Video demo:* bản quay cục bộ `demo/scenario3_web_alerts_final.mp4` (1:59). File `*.mp4` bị `.gitignore` loại nên không nằm trong repo — đưa lên Drive cùng báo cáo như Kịch bản 1.
 
 ### 4.5.1. Mục tiêu
 
