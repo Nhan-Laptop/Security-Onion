@@ -298,6 +298,11 @@ Conclusion
 | 1. Network Scanning | [`src/scenarios/s1/readme.md`](src/scenarios/s1/readme.md) | `scenario1-metasploitable-scan.txt`, `evidence/` |
 | 5. Network Visibility | [`src/scenarios/s5/readme.md`](src/scenarios/s5/readme.md) | `lab-host.sh`, `lab-so.sh`, `generate-traffic.sh`, `local.rules`, `video/` |
 | 6. Host Visibility | [`src/scenarios/s6/readme.md`](src/scenarios/s6/readme.md), [`simple.md`](src/scenarios/s6/simple.md) | `lab-host.sh`, `lab-agent.sh`, `simulate-session.sh`, `evidence/` |
+| 2. SSH Authentication Attack | [`src/scenarios/s2/readme.md`](src/scenarios/s2/readme.md), [`doc-4.4.md`](src/scenarios/s2/doc-4.4.md) | `auth_attack_simulation.sh`, `s2-queries.sh`, `evidence/` |
+| 3. Web Attack Detection | [`src/scenarios/s3/readme.md`](src/scenarios/s3/readme.md), [`doc-4.5.md`](src/scenarios/s3/doc-4.5.md) | `s3-requests.sh`, `s3-queries.sh`, `evidence/` |
+| 4. Endpoint Windows (Sysmon + EDR) | [`src/scenarios/s4/readme.md`](src/scenarios/s4/readme.md), [`doc-4.6.md`](src/scenarios/s4/doc-4.6.md) | `fix-s4.ps1`, `markers.ps1`, `s4-queries.sh`, `sysmonconfig.xml`, `evidence/` |
+
+Ba kịch bản 2–4 chạy trên **lab VMware Workstation** (Kali + Metasploitable + Windows 10, dải `192.168.100.0/24` và `192.168.182.0/24`), khác môi trường KVM/libvirt của S1/S5/S6. Số mục Word tương ứng: 4.4 (S2), 4.5 (S3), 4.6 (S4) — đánh lại nếu báo cáo xếp kịch bản theo thứ tự 1→6.
 
 ## Hiện thực
 

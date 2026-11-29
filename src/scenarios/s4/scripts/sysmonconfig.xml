@@ -1,0 +1,4 @@
+<Sysmon schemaversion="4.90">
+  <!-- Cau hinh toi gian cho lab: ghi tat ca su kien (khong loc) -->
+  <EventFiltering/>
+</Sysmon>

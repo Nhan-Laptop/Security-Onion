@@ -8,7 +8,7 @@ A university project (UIT NT204, group 10) that demonstrates **Security Onion 3.
 
 Contributors are credited in the top-level `Readme.md` (Nhan_laptop, Lvy-H, Supershy). The scenarios kept in this repo target KVM/libvirt + Docker.
 
-Only **three scenarios are implemented and verified: S1, S5, S6**. Scenarios 2, 3, 4 and 7 were removed from the repo and from `Readme.md` (their directories and the VMware variants no longer exist); do not re-add or reference them unless the user asks.
+Implemented and verified: **S1, S5, S6** (KVM/libvirt) and **S2, S3, S4** (VMware Workstation lab, added 2026-11-29: `src/scenarios/s2|s3|s4/`). Scenario 7 does not exist. The S2–S4 directories were previously removed; they are back by explicit request, with a different lab (VMware, `192.168.100.0/24` + `192.168.182.0/24`) — do not assume the KVM `lab-*.sh` scripts apply to them.
 
 ## Layout
 
