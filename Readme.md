@@ -42,7 +42,7 @@ Security Onion giải quyết bằng cách kết hợp network telemetry, endpoi
 ## Technology stack 
 ![alt text](assets/technology_stack.png)
 
-Các thành phần được dùng trong ba scenario đã thực hiện:
+Các thành phần được dùng trong sáu scenario đã thực hiện (chi tiết theo từng kịch bản ở mục [Scenarios -usecase](#scenarios--usecase)):
 
 | Technology                        | Vai trò               | Bạn sẽ chứng minh gì?                |
 | --------------------------------- | --------------------- | ------------------------------------ |
@@ -161,7 +161,7 @@ Mặt phẳng quản lý (management) tách khỏi đường dữ liệu: `sshho
 
 ## Scenarios -usecase 
 
-Ba scenario đã thực hiện và xác minh trên máy lab: **1** (out-of-band), **5** và **6** (inline với container). Mỗi scenario có thư mục riêng trong `src/scenarios/`.
+Sáu scenario đã thực hiện và xác minh: **1, 2, 3, 4** (out-of-band, lab VMware Workstation) và **5, 6** (inline với container, KVM/libvirt). Mỗi scenario có thư mục riêng trong `src/scenarios/`. S1/S5/S6 chạy trên hạ tầng KVM của nhóm; S2–S4 chạy trên lab VMware (Kali + Metasploitable + Windows 10) nên **không** dùng chung `lab-*.sh`.
 
 ### Scenario 1 — Network Service Scanning (out-of-band)
 
@@ -187,6 +187,53 @@ Mục tiêu: chứng minh Security Onion ghi nhận hành vi quét cổng (recon
 Kết quả đã xác minh (Security Onion 3.3.0): `nmap -sS -Pn -p 1-1000` tìm thấy 12 cổng mở; Hunt `event.dataset:"zeek.conn" AND destination.ip:"192.168.100.188"` cho đúng 1.000 sự kiện (mỗi cổng một kết nối, cổng đóng có `conn_state: REJ`). Chưa xác minh: cảnh báo Suricata cho lần quét này, pivot sang PCAP và Case trong SOC.
 
 ATT&CK: **T1046 — Network Service Scanning**. Chi tiết: [`src/scenarios/s1/readme.md`](src/scenarios/s1/readme.md).
+
+### Scenario 2 — SSH Authentication Attack (out-of-band, VMware)
+
+```
+Kali 192.168.100.50 ── 6 lần thử mật khẩu SSH ──► Metasploitable 192.168.100.188:22
+        │                                                  │
+        └── VMnet2 ──► ens224 (PROMISC) ──► Zeek / Suricata / PCAP
+                                              auth.log ◄── trên máy đích
+```
+
+Mục tiêu: mô phỏng dò mật khẩu SSH và chứng minh bốn lớp bằng chứng cùng mô tả một lần chạy — alert, metadata phiên, nhật ký trên máy đích, và gói tin.
+
+Kết quả đã xác minh (Security Onion 3.3.0, 29/11/2026): `auth.log` ghi **6 dòng** `Failed password` xen kẽ 6 dòng `pam_unix(sshd:auth): authentication failure` trong 15 giây; Suricata bắn `ET SCAN Potential SSH Scan` (**sid 2001219**, medium); `zeek.ssh` có 7 phiên trong 3 phút; PCAP 2.395 gói chỉ lộ banner OpenSSH và **0** chuỗi mật khẩu (phiên đã mã hoá). Chưa xác minh: Case trong SOC.
+
+ATT&CK: **T1110.001 — Password Guessing**. Chi tiết, script và bằng chứng: [src/scenarios/s2/readme.md](src/scenarios/s2/readme.md), bản nháp Word [doc-4.4.md](src/scenarios/s2/doc-4.4.md).
+
+### Scenario 3 — Web Attack Detection bằng signature (out-of-band, VMware)
+
+```
+Kali 192.168.100.50 ── 4 nhóm request dò quét ──► Apache 2.2.8 trên 192.168.100.188:80
+        │                                                  │
+        └── VMnet2 ──► ens224 (PROMISC) ──► Suricata (rule ET) ──► alert + request gốc
+                                              └── PCAP ring buffer
+```
+
+Mục tiêu: kiểm chứng chuỗi **alert → Hunt → gói tin gốc** với bộ rule Emerging Threats đang bật, không cần viết custom rule.
+
+Kết quả đã xác minh (29/11/2026): bốn nhóm request (path traversal, file nhạy cảm, User-Agent sqlmap, payload JNDI Log4j) đều vô hại với máy chủ nhưng khớp rule — **20 alert** mức medium trở lên, trong đó Log4j (**sid 2034647**) ở mức high và `/etc/passwd` (**sid 2049400**) ở mức medium. Alert lưu nguyên `network.data.decoded` nên đọc được request ngay trong alert; Hunt `rule.name:*log4j*` trả về 14 alert; payload JNDI vẫn còn trong bộ đệm PCAP của Suricata.
+
+ATT&CK: **T1595.002 — Active Scanning** và **T1190 — Exploit Public-Facing Application**. Chi tiết: [src/scenarios/s3/readme.md](src/scenarios/s3/readme.md), bản nháp Word [doc-4.5.md](src/scenarios/s3/doc-4.5.md).
+
+### Scenario 4 — Endpoint Windows: Sysmon + Elastic Defend (VMware)
+
+```
+Windows 10 (DESKTOP-A0IFTCS, 192.168.182.130)
+  ├── Sysmon 64-bit ───► logs-windows.sysmon_operational ─┐
+  ├── Elastic Defend ──► logs-endpoint.events.* + alerts  ├─► Elasticsearch ◄─ SOC (Hunt, Alerts)
+  └── Elastic Agent 9.4.5 ──► Fleet Server 8220 ─────────┘
+```
+
+Mục tiêu: bổ sung lớp telemetry mà cảm biến mạng không có — tiến trình nào chạy, command line gì, ai chạy, và hành vi có bị EDR bắt hay không.
+
+Kết quả đã xác minh (29/11/2026): agent `online` với policy `endpoints-initial` (6 kênh winlog, có `sysmon_operational`); trong 90 phút có **1.004** sự kiện Sysmon `event.code:1` và **1.590** process event của Defend. Lệnh marker ghi được command line + parent + SHA256 (`9785001b0dcf…c217c7a3`); Hunt `event.code:1 AND process.command_line:*SO-LAB-POWERSHELL*` trả về đúng 1 kết quả. Elastic Defend tự bắn alert *Malicious Behavior Prevention: Suspicious Security Product Enumeration* khi tiến trình duyệt sản phẩm bảo mật — không cần viết rule. Chưa xác minh: Case trong SOC.
+
+Lưu ý khi điều tra: lệnh gõ trong cửa sổ PowerShell đang mở **không** sinh Sysmon Event ID 1 (không có tiến trình mới); nội dung lệnh nằm ở kênh PowerShell `event.code:4104`, còn phán quyết của EDR nằm ở `logs-endpoint.alerts`.
+
+ATT&CK: **T1059.001 (PowerShell)**, T1140, T1027, T1082. Chi tiết, script chuẩn bị endpoint và bằng chứng: [src/scenarios/s4/readme.md](src/scenarios/s4/readme.md), bản nháp Word [doc-4.6.md](src/scenarios/s4/doc-4.6.md).
 
 ### Scenario 5 — Network Visibility (inline, containers)
 
@@ -293,16 +340,16 @@ Conclusion
 
 ## Tài liệu và script theo scenario
 
-| Scenario | Tài liệu chi tiết | Script / bằng chứng |
-|---|---|---|
-| 1. Network Scanning | [`src/scenarios/s1/readme.md`](src/scenarios/s1/readme.md) | `scenario1-metasploitable-scan.txt`, `evidence/` |
-| 5. Network Visibility | [`src/scenarios/s5/readme.md`](src/scenarios/s5/readme.md) | `lab-host.sh`, `lab-so.sh`, `generate-traffic.sh`, `local.rules`, `video/` |
-| 6. Host Visibility | [`src/scenarios/s6/readme.md`](src/scenarios/s6/readme.md), [`simple.md`](src/scenarios/s6/simple.md) | `lab-host.sh`, `lab-agent.sh`, `simulate-session.sh`, `evidence/` |
-| 2. SSH Authentication Attack | [`src/scenarios/s2/readme.md`](src/scenarios/s2/readme.md), [`doc-4.4.md`](src/scenarios/s2/doc-4.4.md) | `auth_attack_simulation.sh`, `s2-queries.sh`, `evidence/` |
-| 3. Web Attack Detection | [`src/scenarios/s3/readme.md`](src/scenarios/s3/readme.md), [`doc-4.5.md`](src/scenarios/s3/doc-4.5.md) | `s3-requests.sh`, `s3-queries.sh`, `evidence/` |
-| 4. Endpoint Windows (Sysmon + EDR) | [`src/scenarios/s4/readme.md`](src/scenarios/s4/readme.md), [`doc-4.6.md`](src/scenarios/s4/doc-4.6.md) | `fix-s4.ps1`, `markers.ps1`, `s4-queries.sh`, `sysmonconfig.xml`, `evidence/` |
+| Scenario | Tài liệu chi tiết | Script / bằng chứng | Hạ tầng |
+|---|---|---|---|
+| 1. Network Scanning | [`src/scenarios/s1/readme.md`](src/scenarios/s1/readme.md) | `scenario1-metasploitable-scan.txt`, `evidence/` | KVM (out-of-band, `tc mirred`) |
+| 2. SSH Authentication Attack | [`src/scenarios/s2/readme.md`](src/scenarios/s2/readme.md), [`doc-4.4.md`](src/scenarios/s2/doc-4.4.md) | `auth_attack_simulation.sh`, `s2-queries.sh`, `evidence/` | VMware (VMnet2) |
+| 3. Web Attack Detection | [`src/scenarios/s3/readme.md`](src/scenarios/s3/readme.md), [`doc-4.5.md`](src/scenarios/s3/doc-4.5.md) | `s3-requests.sh`, `s3-queries.sh`, `evidence/` | VMware (VMnet2) |
+| 4. Endpoint Windows (Sysmon + EDR) | [`src/scenarios/s4/readme.md`](src/scenarios/s4/readme.md), [`doc-4.6.md`](src/scenarios/s4/doc-4.6.md) | `fix-s4.ps1`, `markers.ps1`, `s4-queries.sh`, `sysmonconfig.xml`, `evidence/` | VMware (VMnet8) |
+| 5. Network Visibility | [`src/scenarios/s5/readme.md`](src/scenarios/s5/readme.md) | `lab-host.sh`, `lab-so.sh`, `generate-traffic.sh`, `local.rules`, `video/` | KVM (inline, container) |
+| 6. Host Visibility | [`src/scenarios/s6/readme.md`](src/scenarios/s6/readme.md), [`simple.md`](src/scenarios/s6/simple.md) | `lab-host.sh`, `lab-agent.sh`, `simulate-session.sh`, `evidence/` | KVM (inline + agent) |
 
-Ba kịch bản 2–4 chạy trên **lab VMware Workstation** (Kali + Metasploitable + Windows 10, dải `192.168.100.0/24` và `192.168.182.0/24`), khác môi trường KVM/libvirt của S1/S5/S6. Số mục Word tương ứng: 4.4 (S2), 4.5 (S3), 4.6 (S4) — đánh lại nếu báo cáo xếp kịch bản theo thứ tự 1→6.
+Scenario 1 và 5–6 chạy trên **KVM/libvirt** (S1 out-of-band với `tc mirred`, S5–S6 inline bằng container). Scenario 2–4 chạy trên **lab VMware Workstation** (Kali + Metasploitable + Windows 10, dải `192.168.100.0/24` và `192.168.182.0/24`) nên **không** dùng chung `lab-*.sh`. Số mục Word: 4.1 (S1), 4.2 (S5), 4.3 (S6), 4.4 (S2), 4.5 (S3), 4.6 (S4) — đánh lại nếu báo cáo xếp theo thứ tự 1→6.
 
 ## Hiện thực
 
