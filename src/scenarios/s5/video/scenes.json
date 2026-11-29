@@ -1,0 +1,322 @@
+{
+ "meta": {
+  "kicker": "NT204 · NHÓM 10 · SECURITY ONION 3.4",
+  "short": "Scenario 5 — Network Visibility",
+  "speed": 1.6,
+  "min_duration": 7,
+  "music": "music/bgm-loop.wav",
+  "music_volume": 0.5
+ },
+ "scenes": [
+  {
+   "id": "title",
+   "kind": "title",
+   "duration": 10,
+   "title": "Scenario 5 — Network Visibility (inline, containers)",
+   "caption": "Các container nói chuyện với nhau; Security Onion nằm inline giữa chúng. Video này kiểm chứng sensor thấy được gì, ở mức nào, và điều gì xảy ra khi sensor dừng."
+  },
+  {
+   "id": "intro-scenario",
+   "kind": "svg",
+   "src": "../s5-scenario.svg",
+   "duration": 30,
+   "part": "Giới thiệu",
+   "title": "Kịch bản và câu hỏi cần trả lời",
+   "caption": "Baseline về khả năng quan sát, không phải tấn công. 4 nhóm traffic vô hại (ICMP, TCP, DNS, HTTP) đều mang marker SO-LAB để chỉ khớp traffic của lab."
+  },
+  {
+   "id": "intro-topology",
+   "kind": "svg",
+   "src": "../s5-topology.svg",
+   "duration": 35,
+   "part": "Giới thiệu",
+   "title": "Topology: Security Onion làm switch inline",
+   "caption": "Mỗi container một bridge riêng và một NIC riêng của VM. Trong VM các NIC gộp vào br-inline; tc mirred sao ingress mỗi NIC sang bond0 cho Suricata, Zeek, PCAP."
+  },
+  {
+   "id": "intro-components",
+   "kind": "svg",
+   "src": "../s5-components.svg",
+   "duration": 25,
+   "part": "Giới thiệu",
+   "title": "Thành phần của lab",
+   "caption": "3 lớp: Host (container, bridge, veth, NIC), VM Security Onion (br-inline, mirror, tap, bond0) và Sensor + SOC."
+  },
+  {
+   "id": "host-up",
+   "kind": "terminal",
+   "src": "captures/01-lab-host-up.txt",
+   "term_title": "host: ./lab-host.sh up",
+   "duration": 35,
+   "part": "Dựng lab",
+   "title": "Dựng phía host: bridge, NIC, container, veth",
+   "caption": "lab-host.sh tạo 4 bridge không IP, hot-plug 4 NIC vào VM securityonion, chạy 4 container với --network none và nối mỗi container vào bridge của nó.",
+   "notes_title": "lab-host.sh up làm gì?",
+   "notes": [
+    "Dùng image `so-lab` (alpine + nginx, dnsmasq, nmap...) cho cả 4 container.",
+    "Tạo 4 bridge `br-<tên>` trên host: không IP, chỉ 2 cổng.",
+    "Hot-plug 4 NIC virtio (MAC cố định) vào VM, mỗi NIC nối một bridge.",
+    "Chạy 4 container với `--network none`: không có đường vòng qua Docker.",
+    "Nối mỗi container vào bridge của nó bằng một cặp veth (`eth1`)."
+   ]
+  },
+  {
+   "id": "host-domiflist",
+   "kind": "terminal",
+   "src": "captures/02-domiflist.txt",
+   "term_title": "host: virsh domiflist securityonion",
+   "duration": 20,
+   "part": "Dựng lab",
+   "title": "VM có thêm 4 NIC trên br-attacker/web/db/dns",
+   "caption": "Ngoài NIC quản lý và NIC sniff gốc, VM có thêm 4 NIC với MAC cố định 52:54:00:5a:00:{10,20,21,53}.",
+   "notes_title": "Đọc kết quả",
+   "notes": [
+    "`vnet6` (default): NIC quản lý `enp1s0`.",
+    "`vnet7` (so-sniff): NIC sniff gốc của Security Onion.",
+    "`vnet8`–`vnet11`: 4 NIC mới, mỗi NIC trên một `br-<tên>` → mỗi container một cổng riêng của sensor."
+   ]
+  },
+  {
+   "id": "so-up",
+   "kind": "terminal",
+   "src": "captures/03-lab-so-up.txt",
+   "term_title": "securityonion: sudo ./lab-so.sh up",
+   "duration": 30,
+   "part": "Dựng lab",
+   "title": "Phía VM: br-inline, mirror ingress, bond0",
+   "caption": "lab-so.sh tìm NIC theo MAC, gộp vào br-inline (không IP), gắn tc mirred ở ingress từng NIC sang tap-s0 và thêm tap-s1 vào bond0.",
+   "notes_title": "lab-so.sh up làm gì?",
+   "notes": [
+    "Tìm 4 NIC lab theo MAC (tên `enpXsY` không đoán trước).",
+    "Gộp chúng vào `br-inline`: VM thành switch L2, không IP.",
+    "Gắn `tc mirred` ở ingress từng NIC → sao mọi frame vào `tap-s0`.",
+    "Thêm `tap-s1` vào `bond0`: Suricata, Zeek, PCAP đọc từ đây.",
+    "Kết quả: `bond0` có thêm slave `tap-s1`."
+   ],
+   "drop": [
+    "Xong\\. Kiểm tra",
+    "cat /proc/net/bonding/bond0 ",
+    "tcpdump -nn",
+    "^\\s*$"
+   ]
+  },
+  {
+   "id": "path-ping",
+   "kind": "terminal",
+   "src": "captures/04-ping.txt",
+   "term_title": "host: docker exec web ping 10.10.0.21",
+   "duration": 18,
+   "part": "Kiểm tra đường đi",
+   "title": "web → db: ping thông qua Security Onion",
+   "caption": "ttl=64 cho thấy hai container cùng L2: gói đi xuyên qua br-inline trong VM, không có định tuyến.",
+   "notes_title": "Điều gì vừa xảy ra?",
+   "notes": [
+    "Container `web` (10.10.0.20) ping `db` (10.10.0.21).",
+    "Gói đi: web → br-web → NIC VM → `br-inline` → NIC VM → br-db → db.",
+    "`ttl=64`: cùng L2, không qua router.",
+    "Nếu VM không chuyển frame, ping này sẽ thất bại."
+   ]
+  },
+  {
+   "id": "path-tcpdump",
+   "kind": "terminal",
+   "src": "captures/05-tcpdump.txt",
+   "term_title": "securityonion: tcpdump br-inline / bond0",
+   "duration": 28,
+   "part": "Kiểm tra đường đi",
+   "title": "Cùng một gói thấy ở br-inline và bond0",
+   "caption": "br-inline là đường dữ liệu, bond0 là bản sao cho sensor. Mỗi request/reply xuất hiện đúng một lần trên bond0: mirror ingress không nhân đôi.",
+   "notes_title": "So sánh hai interface",
+   "notes": [
+    "`br-inline`: đường dữ liệu thật giữa hai container.",
+    "`bond0`: bản sao mà sensor nhìn thấy.",
+    "Cả hai có đúng 3 request + 3 reply, cùng seq → không mất, không nhân đôi.",
+    "Đó là lý do chỉ mirror ingress: mỗi gói vào VM đúng 1 lần."
+   ]
+  },
+  {
+   "id": "traffic",
+   "kind": "terminal",
+   "src": "captures/06-generate-traffic.txt",
+   "term_title": "host: ./generate-traffic.sh",
+   "duration": 30,
+   "part": "Sinh traffic",
+   "title": "Sinh 4 nhóm traffic có marker SO-LAB",
+   "caption": "ICMP (padding SO-LAB-ICMP), TCP tới db:3306 (SO-LAB-DB-PROBE), DNS *.lab, HTTP với User-Agent SO-LAB-NET. Script in mốc thời gian để chọn trong Hunt.",
+   "notes_title": "generate-traffic.sh sinh gì?",
+   "drop": [
+    "^\\s*$",
+    "rtt min",
+    "packets transmitted",
+    "^\\s+--- ",
+    "PING 10",
+    "PATTERN",
+    "bytes from"
+   ],
+   "notes": [
+    "ICMP: 3 cặp ping, padding mang chuỗi `SO-LAB-ICMP`.",
+    "TCP đông-tây tới `db:3306`, payload `SO-LAB-DB-PROBE`; db trả banner.",
+    "DNS: hỏi `db.lab`, `web.lab` tới dnsmasq.",
+    "HTTP: `GET /` (200) và một URL 404, User-Agent `SO-LAB-NET`.",
+    "Mốc thời gian cuối dùng để lọc trong Hunt."
+   ],
+   "max_cols": 78
+  },
+  {
+   "id": "hunt-icmp",
+   "kind": "image",
+   "src": "soc/01-hunt-icmp.jpg",
+   "duration": 22,
+   "part": "Điều tra trong SOC",
+   "title": "Hunt: container nào ping nhau?",
+   "caption": "event.dataset:\"zeek.conn\" AND source.ip:10.10.0.20 AND destination.ip:10.10.0.21 → kết nối icmp của web → db."
+  },
+  {
+   "id": "hunt-all",
+   "kind": "image",
+   "src": "soc/02-hunt-all.jpg",
+   "duration": 22,
+   "part": "Điều tra trong SOC",
+   "title": "Hunt: mọi kết nối bên trong lab",
+   "caption": "Lọc source và destination trong 10.10.0.0/24: đủ các cặp đã chạy, kể cả web ↔ db và db ↔ dns, không chỉ cặp đi qua cổng ngoài."
+  },
+  {
+   "id": "hunt-3306",
+   "kind": "image",
+   "src": "soc/03-hunt-3306.jpg",
+   "duration": 20,
+   "part": "Điều tra trong SOC",
+   "title": "Hunt: TCP tới \"database\" cổng 3306",
+   "caption": "destination.port:3306 → hai nguồn: web và attacker. Đây là traffic đông-tây mà sensor ngoài biên không thấy."
+  },
+  {
+   "id": "hunt-dns",
+   "kind": "image",
+   "src": "soc/04-hunt-dns.jpg",
+   "duration": 22,
+   "part": "Điều tra trong SOC",
+   "title": "Hunt: ai hỏi tên gì?",
+   "caption": "zeek.dns ghi lại truy vấn db.lab / web.lab và câu trả lời của dnsmasq: thấy cả metadata lẫn nội dung DNS."
+  },
+  {
+   "id": "hunt-http",
+   "kind": "image",
+   "src": "soc/05-hunt-http.jpg",
+   "duration": 24,
+   "part": "Điều tra trong SOC",
+   "title": "Hunt: request HTTP tới web",
+   "caption": "zeek.http: GET / → 200, GET /does-not-exist → 404, User-Agent SO-LAB-NET."
+  },
+  {
+   "id": "alerts-builtin",
+   "kind": "image",
+   "src": "soc/07a-alerts-builtin.jpg",
+   "duration": 18,
+   "part": "Phát hiện",
+   "title": "Suricata cảnh báo ngay với bộ luật có sẵn",
+   "caption": "Chưa cần thêm luật: ET/GPL đã bắn GPL ICMP PING *NIX và ET SCAN Suspicious inbound to mySQL port 3306 cho traffic giữa các container."
+  },
+  {
+   "id": "rules",
+   "kind": "image",
+   "src": "soc/06-detections.jpg",
+   "duration": 22,
+   "part": "Phát hiện",
+   "title": "Thêm 3 luật Suricata của lab",
+   "caption": "Thêm qua Detections → Create (Suricata). SID 1000501–1000503 chỉ khớp marker SO-LAB nên không tạo alert cho traffic bình thường. Cả 3 đều Enabled."
+  },
+  {
+   "id": "alerts",
+   "kind": "image",
+   "src": "soc/07-alerts.jpg",
+   "duration": 23,
+   "part": "Phát hiện",
+   "title": "Alerts sau khi bật 3 luật SO-LAB",
+   "caption": "Cả 3 luật lab đều khớp: SO-LAB ICMP (6), SO-LAB HTTP User-Agent (2), SO-LAB east-west 3306 (2), bên cạnh các luật ET/GPL có sẵn."
+  },
+  {
+   "id": "pcap",
+   "kind": "image",
+   "src": "soc/08-pcap.jpg",
+   "duration": 30,
+   "part": "Phát hiện",
+   "title": "Pivot sang PCAP từ một event HTTP",
+   "caption": "Pivot Actions → PCAP từ event zeek.http: thấy nguyên văn GET / với User-Agent SO-LAB-NET và trang trả về SO-LAB-WEB."
+  },
+  {
+   "id": "failclosed-down",
+   "kind": "terminal",
+   "src": "captures/07-failclosed.txt",
+   "term_title": "br-inline down → ping",
+   "duration": 25,
+   "part": "Đối chứng",
+   "title": "Fail-closed: tắt br-inline thì container mất kết nối",
+   "caption": "Khi sensor ngừng chuyển frame, web không ping được db: chứng minh mọi traffic giữa container đi qua Security Onion. SOC vẫn truy cập được qua enp1s0.",
+   "notes_title": "Đọc kết quả",
+   "notes": [
+    "Tắt `br-inline`: VM ngừng chuyển frame giữa các NIC.",
+    "`web` ping `db`: mất 100% gói.",
+    "SOC vẫn trả `302` qua `enp1s0`: management nằm ngoài đường dữ liệu.",
+    "Kết luận: sensor thật sự nằm trên đường đi."
+   ]
+  },
+  {
+   "id": "failclosed-up",
+   "kind": "terminal",
+   "src": "captures/08-failclosed-restore.txt",
+   "term_title": "br-inline up → ping",
+   "duration": 15,
+   "part": "Đối chứng",
+   "title": "Bật lại br-inline: kết nối phục hồi",
+   "caption": "Đây cũng là giới hạn của mô hình: Security Onion là điểm lỗi duy nhất của lab.",
+   "notes_title": "Đọc kết quả",
+   "notes": [
+    "Bật lại `br-inline`.",
+    "Ping thông lại ngay, 0% loss.",
+    "Giới hạn: SO là điểm lỗi duy nhất của lab."
+   ]
+  },
+  {
+   "id": "ghost",
+   "kind": "terminal",
+   "src": "captures/09-ghost.txt",
+   "term_title": "ghost ↔ web trên cùng br-web",
+   "duration": 22,
+   "part": "Đối chứng",
+   "title": "Đối chứng: hai container cùng một cổng",
+   "caption": "ghost và web cùng nằm trên br-web nên nói chuyện trực tiếp qua bridge của host, không đi qua sensor.",
+   "notes_title": "Thí nghiệm đối chứng",
+   "notes": [
+    "`ghost` (10.10.0.99) cắm vào CÙNG `br-web` với `web`, không có NIC riêng trong VM.",
+    "ping + HTTP vẫn thông, RTT ~0.04 ms (qua VM ~0.3 ms).",
+    "Gói đi thẳng qua bridge của host, không chạm Security Onion.",
+    "Zeek `conn.log`: 0 dòng có 10.10.0.99."
+   ]
+  },
+  {
+   "id": "ghost-hunt",
+   "kind": "image",
+   "src": "soc/09-hunt-ghost.jpg",
+   "duration": 15,
+   "part": "Đối chứng",
+   "title": "Hunt không có kết quả cho ghost ↔ web",
+   "caption": "Hunt source/destination 10.10.0.99: 0 kết quả. \"Thấy được\" phụ thuộc vào việc traffic có đi qua sensor hay không."
+  },
+  {
+   "id": "case",
+   "kind": "image",
+   "src": "soc/10-case.jpg",
+   "duration": 20,
+   "part": "Kết thúc",
+   "title": "Đóng hồ sơ điều tra (Case)",
+   "caption": "LAB Scenario 5 — Network Visibility (inline). Nguồn attacker/web, đích db/dns. Disposition: Authorized lab activity."
+  },
+  {
+   "id": "summary",
+   "kind": "title",
+   "duration": 35,
+   "title": "Kết luận",
+   "caption": "1) Sensor thấy mọi cặp container vì đứng trên đường đi (zeek.conn/dns/http, Suricata, PCAP). 2) ICMP, DNS, HTTP, TCP thô: thấy cả metadata lẫn nội dung. 3) br-inline down → lab mất kết nối; cùng bridge → sensor mù. Inline ở đây vẫn là IDS: cảnh báo, không chặn."
+  }
+ ]
+}

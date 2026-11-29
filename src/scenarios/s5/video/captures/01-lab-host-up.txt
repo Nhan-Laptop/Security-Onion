@@ -1,0 +1,18 @@
+$ DOMAIN=securityonion ./lab-host.sh up
+== 1/5 image
+[image] so-lab đã có
+== 2/5 bridge trên host
+== 3/5 NIC cho VM securityonion
+  gắn NIC 52:54:00:5a:00:10 -> br-attacker
+  gắn NIC 52:54:00:5a:00:20 -> br-web
+  gắn NIC 52:54:00:5a:00:21 -> br-db
+  gắn NIC 52:54:00:5a:00:53 -> br-dns
+== 4/5 containers
+== 5/5 gắn veth
+  attacker: eth1 10.10.0.10/24 <-> h-attacker <-> br-attacker
+  web: eth1 10.10.0.20/24 <-> h-web <-> br-web
+  db: eth1 10.10.0.21/24 <-> h-db <-> br-db
+  dns: eth1 10.10.0.53/24 <-> h-dns <-> br-dns
+
+Xong phần host. Tiếp theo, trong VM Security Onion chạy: sudo ./lab-so.sh up
+Sau đó kiểm tra bằng: ./generate-traffic.sh

@@ -1,0 +1,13 @@
+# sshd của sshhost (Scenario 6): chỉ cho đăng nhập bằng khóa, user demo.
+Port 22
+PermitRootLogin no
+AllowUsers demo
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+# File authorized_keys được mount từ host, chủ sở hữu không phải root/demo.
+AuthorizedKeysFile /etc/ssh/authorized_keys/%u
+StrictModes no
+UsePAM no
+# VERBOSE: log ghi cả fingerprint khóa dùng để đăng nhập.
+LogLevel VERBOSE

@@ -1,0 +1,54 @@
+$ ./generate-traffic.sh
+
+[2026-11-16T20:08:11+07:00] ICMP: web -> db, db -> dns, attacker -> web (marker SO-LAB-ICMP)
+  $ docker exec web ping -c 3 -p 534f2d4c41422d49434d50 10.10.0.21
+    PATTERN: 0x534f2d4c41422d49434d50
+    PING 10.10.0.21 (10.10.0.21) 56(84) bytes of data.
+    64 bytes from 10.10.0.21: icmp_seq=1 ttl=64 time=0.216 ms
+    64 bytes from 10.10.0.21: icmp_seq=2 ttl=64 time=0.151 ms
+    64 bytes from 10.10.0.21: icmp_seq=3 ttl=64 time=0.285 ms
+    
+    --- 10.10.0.21 ping statistics ---
+    3 packets transmitted, 3 received, 0% packet loss, time 2058ms
+    rtt min/avg/max/mdev = 0.151/0.217/0.285/0.054 ms
+  $ docker exec db ping -c 3 -p 534f2d4c41422d49434d50 10.10.0.53
+    PATTERN: 0x534f2d4c41422d49434d50
+    PING 10.10.0.53 (10.10.0.53) 56(84) bytes of data.
+    64 bytes from 10.10.0.53: icmp_seq=1 ttl=64 time=0.268 ms
+    64 bytes from 10.10.0.53: icmp_seq=2 ttl=64 time=0.696 ms
+    64 bytes from 10.10.0.53: icmp_seq=3 ttl=64 time=1.82 ms
+    
+    --- 10.10.0.53 ping statistics ---
+    3 packets transmitted, 3 received, 0% packet loss, time 2055ms
+    rtt min/avg/max/mdev = 0.268/0.926/1.816/0.652 ms
+  $ docker exec attacker ping -c 3 10.10.0.20
+    PING 10.10.0.20 (10.10.0.20) 56(84) bytes of data.
+    64 bytes from 10.10.0.20: icmp_seq=1 ttl=64 time=1.33 ms
+    64 bytes from 10.10.0.20: icmp_seq=2 ttl=64 time=1.36 ms
+    64 bytes from 10.10.0.20: icmp_seq=3 ttl=64 time=1.33 ms
+    
+    --- 10.10.0.20 ping statistics ---
+    3 packets transmitted, 3 received, 0% packet loss, time 2002ms
+    rtt min/avg/max/mdev = 1.326/1.339/1.362/0.016 ms
+
+[2026-11-16T20:08:17+07:00] TCP đông-tây: web -> db:3306, attacker -> db:3306
+  $ docker exec web sh -c echo SO-LAB-DB-PROBE | nc -w 2 10.10.0.21 3306
+    SO-LAB-DB-READY
+  $ docker exec attacker sh -c echo SO-LAB-DB-PROBE | nc -w 2 10.10.0.21 3306
+    SO-LAB-DB-READY
+
+[2026-11-16T20:08:22+07:00] DNS: web, db, attacker hỏi dns (10.10.0.53)
+  $ docker exec web dig +short +time=2 +tries=1 @10.10.0.53 db.lab
+    10.10.0.21
+  $ docker exec db dig +short +time=2 +tries=1 @10.10.0.53 web.lab
+    10.10.0.20
+  $ docker exec attacker dig +short +time=2 +tries=1 @10.10.0.53 db.lab
+    10.10.0.21
+
+[2026-11-16T20:08:22+07:00] HTTP: attacker -> web (User-Agent SO-LAB-NET, một URL 404)
+  $ docker exec attacker curl -s -o /dev/null -w     status=%{http_code}\n -A SO-LAB-NET http://10.10.0.20/
+        status=200
+  $ docker exec attacker curl -s -o /dev/null -w     status=%{http_code}\n -A SO-LAB-NET http://10.10.0.20/does-not-exist?lab=SO-SCENARIO5
+        status=404
+
+Khoảng thời gian để chọn trong Hunt: 2026-11-16T20:08:11+07:00  ->  2026-11-16T20:08:22+07:00

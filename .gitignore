@@ -17,3 +17,13 @@ __pycache__/
 *.pdf
 *.pptx
 *.xlsx
+
+Security-Onion-IDS-Project-refer-project/
+
+# ISO Security Onion tải về (rất nặng) và khóa/chữ ký đi kèm
+file_iso/
+
+# Khóa SSH, token enroll Elastic Agent, bộ cài agent của lab (không bao giờ commit)
+.keys/
+.agent/
+.env

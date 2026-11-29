@@ -1,0 +1,4 @@
+frames/
+clips/
+*.mp4
+__pycache__/

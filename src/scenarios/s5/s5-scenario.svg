@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" width="1200" height="780" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title>Scenario 5 — Kịch bản</title>
+  <desc>Scenario 5 là kịch bản baseline về khả năng quan sát: các container ICMP, TCP, DNS, HTTP với nhau qua Security Onion inline. Ba câu hỏi cần trả lời, bốn nhóm traffic kèm marker và trạng thái xác minh, mức nhìn thấy theo giao thức, ba thí nghiệm kèm theo và chuỗi điều tra.</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+  </defs>
+  <style>
+    .h1 { font-size: 22px; font-weight: 700; fill: #111827; }
+    .sub { font-size: 13px; fill: #6b7280; }
+    .sec { font-size: 14px; font-weight: 700; fill: #111827; }
+    .b { font-size: 13px; font-weight: 700; fill: #111827; }
+    .q { font-size: 12.5px; fill: #1f2937; }
+    .s { font-size: 11.5px; fill: #4b5563; }
+    .th { font-size: 11.5px; font-weight: 700; fill: #374151; }
+    .m { font-size: 11.5px; font-family: 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace; fill: #374151; }
+    .ok { font-size: 11.5px; font-weight: 600; fill: #166534; }
+    .no { font-size: 11.5px; font-weight: 600; fill: #4b5563; }
+    .opt { font-size: 11.5px; font-weight: 600; fill: #92400e; }
+    .bad { font-size: 11.5px; font-weight: 600; fill: #b91c1c; }
+    .n { font-size: 12px; font-weight: 700; fill: #ffffff; }
+  </style>
+
+  <rect width="1200" height="780" fill="#ffffff"/>
+  <text x="40" y="38" class="h1">Scenario 5 — Network Visibility (inline, containers)</text>
+  <text x="40" y="60" class="sub">Kịch bản baseline về khả năng quan sát, không phải một cuộc tấn công · không áp dụng kỹ thuật ATT&amp;CK</text>
+
+  <!-- Questions -->
+  <text x="40" y="100" class="sec">Câu hỏi cần trả lời</text>
+  <g>
+    <rect x="40" y="110" width="360" height="72" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
+    <circle cx="64" cy="146" r="12" fill="#1d4ed8"/><text x="64" y="150.5" text-anchor="middle" class="n">1</text>
+    <text x="86" y="140" class="q">Container A nói chuyện với container B</text>
+    <text x="86" y="158" class="q">thì Security Onion có thấy không?</text>
+
+    <rect x="420" y="110" width="360" height="72" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
+    <circle cx="444" cy="146" r="12" fill="#1d4ed8"/><text x="444" y="150.5" text-anchor="middle" class="n">2</text>
+    <text x="466" y="140" class="q">Thấy ở mức nào: metadata, nội dung,</text>
+    <text x="466" y="158" class="q">hay chỉ có kết nối?</text>
+
+    <rect x="800" y="110" width="360" height="72" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
+    <circle cx="824" cy="146" r="12" fill="#1d4ed8"/><text x="824" y="150.5" text-anchor="middle" class="n">3</text>
+    <text x="846" y="140" class="q">Điều gì xảy ra khi sensor dừng?</text>
+    <text x="846" y="158" class="q">(chứng minh sensor nằm trên đường đi)</text>
+  </g>
+
+  <!-- Traffic table -->
+  <text x="40" y="214" class="sec">Traffic được sinh ra bởi ./generate-traffic.sh (vô hại, có marker SO-LAB)</text>
+  <rect x="40" y="226" width="1120" height="258" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <rect x="40" y="226" width="1120" height="30" rx="10" fill="#f3f4f6"/>
+  <rect x="40" y="246" width="1120" height="10" fill="#f3f4f6"/>
+  <g class="th">
+    <text x="56" y="246">Nhóm</text>
+    <text x="150" y="246">Luồng (lệnh trong container)</text>
+    <text x="520" y="246">Marker</text>
+    <text x="760" y="246">Log mong đợi trong SO</text>
+    <text x="930" y="246">Trạng thái</text>
+  </g>
+  <g stroke="#e5e7eb">
+    <line x1="40" y1="314" x2="1160" y2="314"/>
+    <line x1="40" y1="372" x2="1160" y2="372"/>
+    <line x1="40" y1="430" x2="1160" y2="430"/>
+  </g>
+  <!-- ICMP -->
+  <text x="56" y="291" class="b">ICMP</text>
+  <text x="150" y="291" class="s">web → db · db → dns · attacker → web (ping -c 3)</text>
+  <text x="520" y="291" class="s">padding <tspan class="m">SO-LAB-ICMP</tspan></text>
+  <text x="760" y="291" class="m">zeek.conn</text>
+  <rect x="926" y="274" width="190" height="24" rx="12" fill="#dcfce7" stroke="#86efac"/>
+  <text x="1021" y="290.5" text-anchor="middle" class="ok">Đã xác minh 04/11/2026</text>
+  <!-- TCP -->
+  <text x="56" y="349" class="b">TCP</text>
+  <text x="150" y="349" class="s">web → db:3306 · attacker → db:3306 (đông-tây)</text>
+  <text x="520" y="349" class="s">payload <tspan class="m">SO-LAB-DB-PROBE</tspan></text>
+  <text x="760" y="349" class="m">zeek.conn</text>
+  <rect x="926" y="332" width="190" height="24" rx="12" fill="#dcfce7" stroke="#86efac"/>
+  <text x="1021" y="348.5" text-anchor="middle" class="ok">Đã xác minh 04/11/2026</text>
+  <!-- DNS -->
+  <text x="56" y="407" class="b">DNS</text>
+  <text x="150" y="407" class="s">web, db, attacker hỏi dns về db.lab / web.lab</text>
+  <text x="520" y="407" class="s">tên miền <tspan class="m">*.lab</tspan></text>
+  <text x="760" y="407" class="m">zeek.dns</text>
+  <rect x="926" y="390" width="190" height="24" rx="12" fill="#f3f4f6" stroke="#d1d5db"/>
+  <text x="1021" y="406.5" text-anchor="middle" class="no">Chưa xác minh</text>
+  <!-- HTTP -->
+  <text x="56" y="465" class="b">HTTP</text>
+  <text x="150" y="465" class="s">attacker → web:80 (GET / → 200, một URL 404)</text>
+  <text x="520" y="465" class="s">User-Agent <tspan class="m">SO-LAB-NET</tspan></text>
+  <text x="760" y="465" class="m">zeek.http</text>
+  <rect x="926" y="448" width="190" height="24" rx="12" fill="#f3f4f6" stroke="#d1d5db"/>
+  <text x="1021" y="464.5" text-anchor="middle" class="no">Chưa xác minh</text>
+
+  <!-- Visibility levels (left) -->
+  <rect x="40" y="508" width="548" height="178" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="56" y="532" class="sec">Mức nhìn thấy theo giao thức</text>
+  <g class="th">
+    <text x="56" y="560">Traffic</text>
+    <text x="380" y="560">Metadata</text>
+    <text x="480" y="560">Nội dung</text>
+  </g>
+  <line x1="56" y1="568" x2="572" y2="568" stroke="#e5e7eb"/>
+  <text x="56" y="590" class="s">ICMP · DNS · HTTP</text>
+  <text x="380" y="590" class="ok">Có</text><text x="480" y="590" class="ok">Có</text>
+  <text x="56" y="616" class="s">TCP thô tới :3306 (banner, payload trong PCAP)</text>
+  <text x="380" y="616" class="ok">Có</text><text x="480" y="616" class="ok">Có</text>
+  <text x="56" y="642" class="s">SSH, TLS (nếu thêm sau)</text>
+  <text x="380" y="642" class="ok">Có</text><text x="480" y="642" class="bad">Không (mã hóa)</text>
+  <text x="56" y="667" class="s" style="fill:#92400e">Có zeek.conn không đồng nghĩa có alert Suricata.</text>
+
+  <!-- Companion experiments (right) -->
+  <rect x="612" y="508" width="548" height="178" rx="10" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="628" y="532" class="sec">Thí nghiệm kèm theo</text>
+  <g>
+    <text x="628" y="562" class="b">Suricata alert</text>
+    <text x="628" y="579" class="s">3 luật local.rules, SID 1000501–1000503</text>
+    <rect x="1000" y="548" width="144" height="24" rx="12" fill="#f3f4f6" stroke="#d1d5db"/>
+    <text x="1072" y="564.5" text-anchor="middle" class="no">Chưa xác minh</text>
+
+    <line x1="628" y1="590" x2="1144" y2="590" stroke="#e5e7eb"/>
+    <text x="628" y="610" class="b">Fail-closed</text>
+    <text x="628" y="627" class="s">ip link set br-inline down → mất 100% gói</text>
+    <rect x="1000" y="596" width="144" height="24" rx="12" fill="#f3f4f6" stroke="#d1d5db"/>
+    <text x="1072" y="612.5" text-anchor="middle" class="no">Chưa xác minh</text>
+
+    <line x1="628" y1="638" x2="1144" y2="638" stroke="#e5e7eb"/>
+    <text x="628" y="658" class="b">Đối chứng cùng cổng</text>
+    <text x="628" y="675" class="s">ghost chung br-web với web → Hunt không có kết quả</text>
+    <rect x="1000" y="644" width="144" height="24" rx="12" fill="#fffbeb" stroke="#fcd34d"/>
+    <text x="1072" y="660.5" text-anchor="middle" class="opt">Tùy chọn</text>
+  </g>
+
+  <!-- Investigation chain + status -->
+  <text x="40" y="706" class="sec">Chuỗi điều tra trong SOC</text>
+  <g>
+    <rect x="40"  y="718" width="140" height="44" rx="8" fill="#f0fdfa" stroke="#5eead4"/>
+    <rect x="230" y="718" width="140" height="44" rx="8" fill="#f0fdfa" stroke="#5eead4"/>
+    <rect x="420" y="718" width="140" height="44" rx="8" fill="#f0fdfa" stroke="#5eead4"/>
+    <rect x="610" y="718" width="140" height="44" rx="8" fill="#f0fdfa" stroke="#5eead4"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="110" y="737" class="b">Hunt</text><text x="110" y="753" class="s">zeek.conn/dns/http</text>
+    <text x="300" y="737" class="b">Alerts</text><text x="300" y="753" class="s">Suricata</text>
+    <text x="490" y="737" class="b">PCAP</text><text x="490" y="753" class="s">xác minh method, URI</text>
+    <text x="680" y="737" class="b">Case</text><text x="680" y="753" class="s">Authorized lab activity</text>
+  </g>
+  <g stroke="#6b7280" stroke-width="2" marker-end="url(#ah)">
+    <line x1="182" y1="740" x2="228" y2="740"/>
+    <line x1="372" y1="740" x2="418" y2="740"/>
+    <line x1="562" y1="740" x2="608" y2="740"/>
+  </g>
+  <rect x="780" y="708" width="380" height="60" rx="8" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="792" y="727" class="ok">Đã chạy trên VM thật (04/11/2026)</text>
+  <text x="792" y="743" class="s">Đường inline hoạt động, bond0 nhận traffic giữa các</text>
+  <text x="792" y="758" class="s">container, Zeek ghi zeek.conn cho ICMP và TCP.</text>
+</svg>

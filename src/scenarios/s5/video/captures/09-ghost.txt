@@ -1,0 +1,15 @@
+$ docker exec ghost ping -c 3 10.10.0.20       # ghost -> web, cùng br-web
+PING 10.10.0.20 (10.10.0.20) 56(84) bytes of data.
+64 bytes from 10.10.0.20: icmp_seq=1 ttl=64 time=0.055 ms
+64 bytes from 10.10.0.20: icmp_seq=2 ttl=64 time=0.049 ms
+64 bytes from 10.10.0.20: icmp_seq=3 ttl=64 time=0.037 ms
+
+--- 10.10.0.20 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2030ms
+rtt min/avg/max/mdev = 0.037/0.047/0.055/0.007 ms
+
+$ docker exec ghost curl -s -o /dev/null -w "%{http_code}\n" -A SO-LAB-GHOST http://10.10.0.20/
+200
+
+$ sudo grep -c 10.10.0.99 /nsm/zeek/logs/current/conn.log   # trong VM, conn.log cập nhật 13:29 UTC
+0

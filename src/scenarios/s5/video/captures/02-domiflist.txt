@@ -1,0 +1,10 @@
+$ virsh -c qemu:///system domiflist securityonion
+ Interface   Type      Source        Model    MAC
+-----------------------------------------------------------------
+ vnet6       network   default       virtio   52:54:00:36:d5:91
+ vnet7       network   so-sniff      virtio   52:54:00:0c:82:4f
+ vnet8       bridge    br-attacker   virtio   52:54:00:5a:00:10
+ vnet9       bridge    br-web        virtio   52:54:00:5a:00:20
+ vnet10      bridge    br-db         virtio   52:54:00:5a:00:21
+ vnet11      bridge    br-dns        virtio   52:54:00:5a:00:53
+

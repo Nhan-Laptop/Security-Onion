@@ -1,0 +1,12 @@
+$ sudo ip link set br-inline down        # trong VM Security Onion
+br-inline        DOWN           52:54:00:5a:00:10 <BROADCAST,MULTICAST> 
+
+$ docker exec web ping -c 3 -W 1 10.10.0.21   # trên host
+PING 10.10.0.21 (10.10.0.21) 56(84) bytes of data.
+
+--- 10.10.0.21 ping statistics ---
+3 packets transmitted, 0 received, 100% packet loss, time 2038ms
+
+
+$ curl -sk -o /dev/null -w "%{http_code}" https://192.168.122.10/   # SOC qua enp1s0, lúc br-inline đang DOWN
+302

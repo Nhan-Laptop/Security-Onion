@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 940" width="1600" height="940" font-family="Calibri, Arial, sans-serif">
+  <title>Scenario 1 — 6 thành phần</title>
+  <rect width="1600" height="940" fill="#ffffff"/>
+  <text x="60" y="84" font-size="40" font-weight="700" fill="#0F1B2D" font-family="Cambria, Georgia, serif">Scenario 1 — các thành phần</text>
+
+  <g>
+    <rect x="60" y="130" width="480" height="350" rx="26" fill="#EEF2F6"/>
+    <g transform="translate(130,-20)"><circle cx="170" cy="260" r="82" fill="#5B6B82"/>
+    <rect x="132" y="230" width="76" height="50" rx="5" fill="#fff"/><rect x="139" y="237" width="62" height="36" rx="3" fill="#0F1B2D"/><polygon points="120,287 220,287 210,297 130,297" fill="#fff"/><text x="143" y="262" font-size="13" font-weight="700" fill="#F2A33A" font-family="Courier New, monospace">$ nmap</text>
+    </g>
+    <circle cx="500" cy="170" r="22" fill="#0F1B2D"/><text x="500" y="178" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+    <text x="300" y="368" font-size="34" font-weight="700" fill="#0F1B2D" text-anchor="middle">Máy host (Kali)</text>
+    <text x="300" y="410" font-size="24" fill="#0F1B2D" text-anchor="middle" font-family="Courier New, monospace">192.168.100.1</text>
+    <text x="300" y="450" font-size="24" fill="#5B6B82" text-anchor="middle">Nmap 7.99 · quét TCP SYN</text>
+  </g>
+  <g>
+    <rect x="560" y="130" width="480" height="350" rx="26" fill="#EEF2F6"/>
+    <g transform="translate(130,-20)"><circle cx="670" cy="260" r="82" fill="#3A86FF"/>
+    <rect x="618" y="238" width="104" height="48" rx="8" fill="#fff"/><rect x="626" y="256" width="16" height="16" rx="3" fill="#3A86FF"/><rect x="650" y="256" width="16" height="16" rx="3" fill="#3A86FF"/><rect x="674" y="256" width="16" height="16" rx="3" fill="#3A86FF"/><rect x="698" y="256" width="16" height="16" rx="3" fill="#3A86FF"/><line x1="640" y1="238" x2="640" y2="220" stroke="#fff" stroke-width="6"/><line x1="670" y1="238" x2="670" y2="220" stroke="#fff" stroke-width="6"/><line x1="700" y1="238" x2="700" y2="220" stroke="#fff" stroke-width="6"/>
+    </g>
+    <circle cx="1000" cy="170" r="22" fill="#0F1B2D"/><text x="1000" y="178" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+    <text x="800" y="368" font-size="34" font-weight="700" fill="#0F1B2D" text-anchor="middle">Mạng lab-net</text>
+    <text x="800" y="410" font-size="24" fill="#0F1B2D" text-anchor="middle" font-family="Courier New, monospace">192.168.100.0/24</text>
+    <text x="800" y="450" font-size="24" fill="#5B6B82" text-anchor="middle">libvirt · cô lập · DHCP</text>
+  </g>
+  <g>
+    <rect x="1060" y="130" width="480" height="350" rx="26" fill="#EEF2F6"/>
+    <g transform="translate(130,-20)"><circle cx="1170" cy="260" r="82" fill="#D8452B"/>
+    <rect x="1130" y="220" width="80" height="22" rx="5" fill="#fff"/><circle cx="1144" cy="231" r="4" fill="#D8452B"/><rect x="1130" y="248" width="80" height="22" rx="5" fill="#fff"/><circle cx="1144" cy="259" r="4" fill="#D8452B"/><rect x="1130" y="276" width="80" height="22" rx="5" fill="#fff"/><circle cx="1144" cy="287" r="4" fill="#D8452B"/>
+    </g>
+    <circle cx="1500" cy="170" r="22" fill="#0F1B2D"/><text x="1500" y="178" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+    <text x="1300" y="368" font-size="34" font-weight="700" fill="#0F1B2D" text-anchor="middle">Metasploitable 2</text>
+    <text x="1300" y="410" font-size="24" fill="#0F1B2D" text-anchor="middle" font-family="Courier New, monospace">192.168.100.188</text>
+    <text x="1300" y="450" font-size="24" fill="#5B6B82" text-anchor="middle">12 cổng mở trong 1–1000</text>
+  </g>
+  <g>
+    <rect x="60" y="520" width="480" height="350" rx="26" fill="#EEF2F6"/>
+    <g transform="translate(130,-20)"><circle cx="170" cy="650" r="82" fill="#0F1B2D"/>
+    <path d="M170,604 C220,620 220,670 170,694 C120,670 120,620 170,604 Z" fill="#0E8F83"/><path d="M170,620 C196,632 196,660 170,678 C144,660 144,632 170,620 Z" fill="none" stroke="#fff" stroke-width="5"/><line x1="170" y1="620" x2="170" y2="678" stroke="#fff" stroke-width="5"/>
+    </g>
+    <circle cx="500" cy="560" r="22" fill="#0F1B2D"/><text x="500" y="568" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+    <text x="300" y="758" font-size="34" font-weight="700" fill="#0F1B2D" text-anchor="middle">Security Onion</text>
+    <text x="300" y="800" font-size="24" fill="#0F1B2D" text-anchor="middle" font-family="Courier New, monospace">Standalone · 2 NIC</text>
+    <text x="300" y="840" font-size="24" fill="#5B6B82" text-anchor="middle">vnet0 quản lý · vnet1 giám sát</text>
+  </g>
+  <g>
+    <rect x="560" y="520" width="480" height="350" rx="26" fill="#EEF2F6"/>
+    <g transform="translate(130,-20)"><circle cx="670" cy="650" r="82" fill="#7A5CFA"/>
+    <rect x="620" y="620" width="48" height="60" rx="8" fill="#fff"/><rect x="672" y="620" width="48" height="60" rx="8" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="10 6"/><polygon points="666,650 684,636 684,664" fill="#fff"/>
+    </g>
+    <circle cx="1000" cy="560" r="22" fill="#0F1B2D"/><text x="1000" y="568" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+    <text x="800" y="758" font-size="34" font-weight="700" fill="#0F1B2D" text-anchor="middle">tc mirred</text>
+    <text x="800" y="800" font-size="24" fill="#0F1B2D" text-anchor="middle" font-family="Courier New, monospace">vnet2 → vnet1</text>
+    <text x="800" y="840" font-size="24" fill="#5B6B82" text-anchor="middle">sao chép chiều vào + ra</text>
+  </g>
+  <g>
+    <rect x="1060" y="520" width="480" height="350" rx="26" fill="#EEF2F6"/>
+    <g transform="translate(130,-20)"><circle cx="1170" cy="650" r="82" fill="#F2A33A"/>
+    <circle cx="1144" cy="628" r="22" fill="#fff"/><circle cx="1196" cy="628" r="22" fill="#fff"/><circle cx="1144" cy="676" r="22" fill="#fff"/><circle cx="1196" cy="676" r="22" fill="#0E8F83" stroke="#fff" stroke-width="4"/><text x="1144" y="634" font-size="19" font-weight="700" fill="#0F1B2D" text-anchor="middle">Z</text><text x="1196" y="634" font-size="19" font-weight="700" fill="#0F1B2D" text-anchor="middle">S</text><text x="1144" y="682" font-size="19" font-weight="700" fill="#0F1B2D" text-anchor="middle">P</text><text x="1196" y="682" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">SOC</text>
+    </g>
+    <circle cx="1500" cy="560" r="22" fill="#0F1B2D"/><text x="1500" y="568" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+    <text x="1300" y="758" font-size="34" font-weight="700" fill="#0F1B2D" text-anchor="middle">Cảm biến và SOC</text>
+    <text x="1300" y="800" font-size="24" fill="#0F1B2D" text-anchor="middle" font-family="Courier New, monospace">Zeek·Suricata·PCAP</text>
+    <text x="1300" y="840" font-size="24" fill="#5B6B82" text-anchor="middle">Hunt · Alerts · PCAP · Cases</text>
+  </g>
+</svg>

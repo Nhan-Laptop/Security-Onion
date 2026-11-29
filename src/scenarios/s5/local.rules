@@ -1,0 +1,9 @@
+# Luật Suricata tùy chỉnh cho Scenario 5. Chỉ khớp traffic có marker SO-LAB,
+# nên không tạo alert cho traffic bình thường.
+# Thêm trong SOC -> Detections -> Create (engine Suricata). SID 1000501+ dành cho lab.
+
+alert icmp any any -> any any (msg:"SO-LAB ICMP echo with marker"; itype:8; content:"SO-LAB-ICMP"; sid:1000501; rev:1; classtype:misc-activity;)
+
+alert tcp any any -> any 3306 (msg:"SO-LAB east-west connect to db:3306"; flow:to_server,established; content:"SO-LAB-DB-PROBE"; sid:1000502; rev:1; classtype:misc-activity;)
+
+alert http any any -> any any (msg:"SO-LAB HTTP marker User-Agent"; http.user_agent; content:"SO-LAB-NET"; sid:1000503; rev:1; classtype:misc-activity;)

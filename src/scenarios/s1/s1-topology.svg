@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 980" width="1600" height="980" font-family="Calibri, Arial, sans-serif">
+  <title>Scenario 1 — Network Service Scanning: mô hình triển khai</title>
+  <rect width="1600" height="980" fill="#ffffff"/>
+  <text x="60" y="70" font-size="40" font-weight="700" fill="#0F1B2D" font-family="Cambria, Georgia, serif">Scenario 1 — mô hình triển khai (out-of-band)</text>
+
+  <!-- lab-net -->
+  <rect x="60" y="120" width="1480" height="430" rx="26" fill="#EEF2F6" stroke="#C9D3DF" stroke-width="2"/>
+  <text x="90" y="170" font-size="28" font-weight="700" fill="#5B6B82">lab-net  192.168.100.0/24</text>
+  <line x1="290" y1="300" x2="1210" y2="300" stroke="#5B6B82" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- Host / attacker -->
+  <circle cx="200" cy="300" r="95" fill="#5B6B82"/>
+  <rect x="150" y="262" width="100" height="64" rx="6" fill="#ffffff"/>
+  <rect x="158" y="270" width="84" height="48" rx="3" fill="#0F1B2D"/>
+  <polygon points="136,334 264,334 252,346 148,346" fill="#ffffff"/>
+  <text x="166" y="302" font-size="20" fill="#F2A33A" font-family="Courier New, monospace" font-weight="700">$ nmap</text>
+  <text x="200" y="440" font-size="32" font-weight="700" fill="#0F1B2D" text-anchor="middle">Host (Kali)</text>
+  <text x="200" y="478" font-size="26" fill="#5B6B82" text-anchor="middle" font-family="Courier New, monospace">192.168.100.1</text>
+
+  <!-- Target -->
+  <circle cx="1330" cy="300" r="100" fill="#D8452B"/>
+  <rect x="1282" y="246" width="96" height="30" rx="6" fill="#ffffff"/>
+  <rect x="1282" y="284" width="96" height="30" rx="6" fill="#ffffff"/>
+  <rect x="1282" y="322" width="96" height="30" rx="6" fill="#ffffff"/>
+  <circle cx="1300" cy="261" r="5" fill="#D8452B"/><circle cx="1300" cy="299" r="5" fill="#D8452B"/><circle cx="1300" cy="337" r="5" fill="#D8452B"/>
+  <text x="1330" y="440" font-size="32" font-weight="700" fill="#0F1B2D" text-anchor="middle">Metasploitable 2</text>
+  <text x="1330" y="478" font-size="26" fill="#5B6B82" text-anchor="middle" font-family="Courier New, monospace">192.168.100.188</text>
+  <g font-family="Courier New, monospace" font-size="24" font-weight="700" fill="#D8452B" text-anchor="middle">
+    <text x="1330" y="160">21 22 23 25 53 80</text>
+    <text x="1330" y="190">111 139 445 512-514</text>
+  </g>
+
+  <!-- quét -->
+  <line x1="330" y1="262" x2="1050" y2="262" stroke="#D8452B" stroke-width="6" stroke-dasharray="4 14" stroke-linecap="round"/>
+  <polygon points="1060,262 1034,248 1034,276" fill="#D8452B"/>
+  <text x="600" y="244" font-size="30" font-weight="700" fill="#D8452B">TCP SYN, cổng 1–1000</text>
+
+  <!-- tap vnet2 trên bus -->
+  <circle cx="1130" cy="300" r="16" fill="#ffffff" stroke="#7A5CFA" stroke-width="6"/>
+  <text x="1100" y="352" font-size="26" font-weight="700" fill="#7A5CFA" text-anchor="end" font-family="Courier New, monospace">vnet2</text>
+
+  <!-- mirror: vnet2 -> vnet1 -->
+  <path d="M1130,316 L1130,620 L620,620 L620,656" stroke="#7A5CFA" stroke-width="7" fill="none" stroke-dasharray="18 10" stroke-linecap="round"/>
+  <polygon points="620,666 606,640 634,640" fill="#7A5CFA"/>
+  <rect x="715" y="596" width="330" height="48" rx="24" fill="#7A5CFA"/>
+  <text x="880" y="629" font-size="26" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="Courier New, monospace">tc mirred (copy)</text>
+
+  <!-- Security Onion -->
+  <rect x="380" y="680" width="840" height="230" rx="26" fill="#ffffff" stroke="#0F1B2D" stroke-width="4"/>
+  <circle cx="620" cy="680" r="16" fill="#ffffff" stroke="#7A5CFA" stroke-width="6"/>
+  <text x="652" y="672" font-size="26" font-weight="700" fill="#7A5CFA" font-family="Courier New, monospace">vnet1 · sniff</text>
+  <text x="414" y="738" font-size="32" font-weight="700" fill="#0F1B2D">Security Onion (Standalone)</text>
+  <g font-weight="700" text-anchor="middle">
+    <circle cx="520" cy="827" r="52" fill="#F2A33A"/><text x="520" y="840" font-size="36" fill="#0F1B2D">Zeek</text>
+    <circle cx="660" cy="827" r="52" fill="#F2A33A"/><text x="660" y="836" font-size="26" fill="#0F1B2D">Suricata</text>
+    <circle cx="800" cy="827" r="52" fill="#F2A33A"/><text x="800" y="840" font-size="34" fill="#0F1B2D">PCAP</text>
+    <circle cx="1000" cy="827" r="52" fill="#0E8F83"/><text x="1000" y="840" font-size="34" fill="#ffffff">SOC</text>
+  </g>
+  <circle cx="1090" cy="910" r="16" fill="#ffffff" stroke="#0E8F83" stroke-width="6"/>
+  <text x="1090" y="956" font-size="26" font-weight="700" fill="#0E8F83" text-anchor="middle" font-family="Courier New, monospace">vnet0 · quản lý</text>
+
+  <!-- Analyst -->
+  <circle cx="1420" cy="770" r="80" fill="#0E8F83"/>
+  <circle cx="1420" cy="748" r="22" fill="#ffffff"/>
+  <path d="M1378,814 C1378,780 1462,780 1462,814 Z" fill="#ffffff"/>
+  <text x="1420" y="888" font-size="32" font-weight="700" fill="#0F1B2D" text-anchor="middle">Analyst</text>
+  <text x="1420" y="922" font-size="26" fill="#5B6B82" text-anchor="middle">trình duyệt</text>
+  <path d="M1106,910 C1250,910 1290,810 1336,790" stroke="#0E8F83" stroke-width="5" fill="none" stroke-dasharray="6 10" stroke-linecap="round"/>
+</svg>

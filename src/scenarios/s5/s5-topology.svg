@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title>Scenario 5 — Topology inline</title>
+  <desc>Bốn container, mỗi container một bridge riêng trên host rồi vào VM Security Onion qua một NIC. Trong VM các NIC nối vào br-inline; bản sao ingress được đưa tới bond0 cho Suricata, Zeek, PCAP và SOC.</desc>
+  <defs>
+    <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6d28d9"/></marker>
+    <g id="ic-container" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="6" y="6" width="52" height="52" rx="10"/>
+      <g fill="currentColor" stroke="none">
+        <rect x="22" y="18" width="9" height="9" rx="1.5"/><rect x="34" y="18" width="9" height="9" rx="1.5"/>
+        <rect x="16" y="30" width="9" height="9" rx="1.5"/><rect x="28" y="30" width="9" height="9" rx="1.5"/><rect x="40" y="30" width="9" height="9" rx="1.5"/>
+      </g>
+    </g>
+    <g id="ic-bridge" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="4" y="14" width="56" height="36" rx="7"/>
+      <path d="M15 28 H49 M21 22 L15 28 L21 34 M43 22 L49 28 L43 34"/>
+      <g fill="currentColor" stroke="none"><rect x="12" y="41" width="8" height="5" rx="1"/><rect x="24" y="41" width="8" height="5" rx="1"/><rect x="36" y="41" width="8" height="5" rx="1"/><rect x="48" y="41" width="5" height="5" rx="1"/></g>
+    </g>
+    <g id="ic-shield" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M32 6 L54 14 V30 C54 44 44 54 32 58 C20 54 10 44 10 30 V14 Z"/>
+      <path d="M32 20 V34"/><circle cx="32" cy="43" r="2.5" fill="currentColor" stroke="none"/>
+    </g>
+    <g id="ic-eye" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M4 32 C14 14 50 14 60 32 C50 50 14 50 4 32 Z"/>
+      <circle cx="32" cy="32" r="9"/><circle cx="32" cy="32" r="3.5" fill="currentColor" stroke="none"/>
+    </g>
+    <g id="ic-disk" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="32" cy="16" rx="20" ry="8"/>
+      <path d="M12 16 V46 C12 51 21 54 32 54 C43 54 52 51 52 46 V16 M12 31 C12 36 21 39 32 39 C43 39 52 36 52 31"/>
+    </g>
+    <g id="ic-monitor" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="5" y="9" width="54" height="36" rx="5"/>
+      <path d="M24 55 H40 M32 45 V55"/>
+      <path d="M16 37 V29 M26 37 V21 M36 37 V31 M46 37 V24" stroke-width="4"/>
+    </g>
+  </defs>
+  <style>
+    .h1 { font-size: 24px; font-weight: 700; fill: #111827; }
+    .sub { font-size: 13px; fill: #6b7280; }
+    .hd { font-size: 13px; font-weight: 700; fill: #6b7280; letter-spacing: .5px; }
+    .nm { font-size: 14px; font-weight: 700; fill: #111827; }
+    .ip { font-size: 11.5px; font-family: 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace; fill: #4b5563; }
+    .sl { font-size: 13px; font-weight: 700; fill: #111827; }
+    .pl { font-size: 12.5px; font-weight: 700; fill: #6d28d9; }
+    .lg { font-size: 12px; fill: #4b5563; }
+  </style>
+
+  <rect width="1200" height="640" fill="#ffffff"/>
+  <text x="40" y="40" class="h1">Scenario 5 — Topology inline</text>
+  <text x="40" y="62" class="sub">Mọi traffic giữa các container đều đi xuyên qua Security Onion</text>
+
+  <!-- Panels -->
+  <rect x="20" y="84" width="330" height="500" rx="14" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="40" y="110" class="hd">HOST</text>
+  <rect x="430" y="84" width="730" height="500" rx="14" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="450" y="110" class="hd">VM SECURITY ONION</text>
+
+  <!-- Host -> VM wires (gray) -->
+  <g stroke="#6b7280" stroke-width="2.5" stroke-linecap="round">
+    <line x1="205" y1="180" x2="255" y2="180"/><line x1="315" y1="180" x2="430" y2="180"/>
+    <line x1="205" y1="285" x2="255" y2="285"/><line x1="315" y1="285" x2="430" y2="285"/>
+    <line x1="205" y1="390" x2="255" y2="390"/><line x1="315" y1="390" x2="430" y2="390"/>
+    <line x1="205" y1="495" x2="255" y2="495"/><line x1="315" y1="495" x2="430" y2="495"/>
+  </g>
+
+  <!-- Containers -->
+  <use href="#ic-container" transform="translate(40,152) scale(.875)" color="#b91c1c"/>
+  <text x="104" y="177" class="nm">attacker</text><text x="104" y="195" class="ip">10.10.0.10</text>
+  <use href="#ic-container" transform="translate(40,257) scale(.875)" color="#1d4ed8"/>
+  <text x="104" y="282" class="nm">web</text><text x="104" y="300" class="ip">10.10.0.20</text>
+  <use href="#ic-container" transform="translate(40,362) scale(.875)" color="#1d4ed8"/>
+  <text x="104" y="387" class="nm">db</text><text x="104" y="405" class="ip">10.10.0.21</text>
+  <use href="#ic-container" transform="translate(40,467) scale(.875)" color="#1d4ed8"/>
+  <text x="104" y="492" class="nm">dns</text><text x="104" y="510" class="ip">10.10.0.53</text>
+
+  <!-- Bridges (một bridge riêng cho mỗi container) -->
+  <g fill="#f9fafb">
+    <rect x="262" y="164" width="46" height="32" rx="6" stroke="none"/>
+    <rect x="262" y="269" width="46" height="32" rx="6" stroke="none"/>
+    <rect x="262" y="374" width="46" height="32" rx="6" stroke="none"/>
+    <rect x="262" y="479" width="46" height="32" rx="6" stroke="none"/>
+  </g>
+  <use href="#ic-bridge" transform="translate(255,150) scale(.9)" color="#374151"/>
+  <use href="#ic-bridge" transform="translate(255,255) scale(.9)" color="#374151"/>
+  <use href="#ic-bridge" transform="translate(255,360) scale(.9)" color="#374151"/>
+  <use href="#ic-bridge" transform="translate(255,465) scale(.9)" color="#374151"/>
+
+  <!-- VM data wires (teal) with NIC ports on VM edge -->
+  <g stroke="#0f766e" stroke-width="3" stroke-linecap="round">
+    <line x1="437" y1="180" x2="640" y2="180"/>
+    <line x1="437" y1="285" x2="640" y2="285"/>
+    <line x1="437" y1="390" x2="640" y2="390"/>
+    <line x1="437" y1="495" x2="640" y2="495"/>
+  </g>
+  <g fill="#ffffff" stroke="#0f766e" stroke-width="3">
+    <circle cx="430" cy="180" r="8"/><circle cx="430" cy="285" r="8"/><circle cx="430" cy="390" r="8"/><circle cx="430" cy="495" r="8"/>
+  </g>
+
+  <!-- br-inline -->
+  <rect x="640" y="140" width="34" height="400" rx="8" fill="#0f766e"/>
+  <text transform="translate(662,340) rotate(-90)" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">br-inline</text>
+
+  <!-- Mirror bus (tap trên mỗi dây) -> bond0 -->
+  <path d="M540,180 V562 H760" fill="none" stroke="#6d28d9" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#ap)"/>
+  <g fill="#6d28d9">
+    <circle cx="540" cy="180" r="5"/><circle cx="540" cy="285" r="5"/><circle cx="540" cy="390" r="5"/><circle cx="540" cy="495" r="5"/>
+  </g>
+  <text x="650" y="553" text-anchor="middle" class="pl">bond0</text>
+
+  <!-- Sensors -->
+  <rect x="770" y="470" width="360" height="110" rx="14" fill="#f5f3ff" stroke="#c4b5fd"/>
+  <use href="#ic-shield" transform="translate(802,484) scale(.875)" color="#6d28d9"/>
+  <use href="#ic-eye"    transform="translate(922,484) scale(.875)" color="#6d28d9"/>
+  <use href="#ic-disk"   transform="translate(1042,484) scale(.875)" color="#6d28d9"/>
+  <g text-anchor="middle">
+    <text x="830" y="565" class="sl">Suricata</text>
+    <text x="950" y="565" class="sl">Zeek</text>
+    <text x="1070" y="565" class="sl">PCAP</text>
+  </g>
+
+  <!-- SOC -->
+  <line x1="950" y1="468" x2="950" y2="290" stroke="#6b7280" stroke-width="2.5" stroke-linecap="round"/>
+  <polygon points="950,282 943,296 957,296" fill="#6b7280"/>
+  <use href="#ic-monitor" transform="translate(918,196) scale(1)" color="#0f766e"/>
+  <text x="950" y="268" text-anchor="middle" class="sl">SOC</text>
+
+  <!-- Management -->
+  <rect x="1010" y="140" width="130" height="44" rx="10" fill="#ffffff" stroke="#9ca3af" stroke-dasharray="5 4"/>
+  <text x="1075" y="159" text-anchor="middle" font-size="12" font-weight="700" fill="#4b5563">management</text>
+  <text x="1075" y="175" text-anchor="middle" class="ip">192.168.122.10</text>
+  <line x1="1010" y1="162" x2="990" y2="215" stroke="#9ca3af" stroke-width="2" stroke-dasharray="5 4"/>
+
+  <!-- Legend -->
+  <g transform="translate(40,614)">
+    <line x1="0" y1="0" x2="34" y2="0" stroke="#0f766e" stroke-width="3"/>
+    <text x="44" y="4" class="lg">Đường dữ liệu</text>
+    <line x1="170" y1="0" x2="204" y2="0" stroke="#6d28d9" stroke-width="2.5" stroke-dasharray="7 5"/>
+    <text x="214" y="4" class="lg">Bản sao ingress (tc mirred)</text>
+    <line x1="430" y1="0" x2="464" y2="0" stroke="#9ca3af" stroke-width="2" stroke-dasharray="5 4"/>
+    <text x="474" y="4" class="lg">Management</text>
+  </g>
+</svg>

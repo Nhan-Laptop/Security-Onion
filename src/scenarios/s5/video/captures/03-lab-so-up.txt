@@ -1,0 +1,21 @@
+$ sudo ./lab-so.sh up
+== 1/4 br-inline
+  enp8s0 -> br-inline
+  enp9s0 -> br-inline
+  enp10s0 -> br-inline
+  enp11s0 -> br-inline
+== 2/4 cặp veth tap-s0/tap-s1
+== 3/4 mirror ingress -> tap-s0
+== 4/4 tap-s1 -> bond0
+
+Xong. Kiểm tra:
+  cat /proc/net/bonding/bond0            # phải thấy tap-s1 là slave
+  sudo tcpdump -nn -i br-inline -c 10 icmp     # rồi ping giữa hai container
+  sudo tcpdump -nn -i bond0 -c 10 icmp   # cùng traffic phải xuất hiện ở đây
+
+$ grep -E "Slave Interface|MII Status" /proc/net/bonding/bond0
+MII Status: up
+Slave Interface: enp2s0
+MII Status: up
+Slave Interface: tap-s1
+MII Status: up
