@@ -98,6 +98,7 @@ Các sơ đồ trong Readme này vẽ bằng draw.io từ topology thật trong 
 | Tổng quan Security Onion | Mọi scenario | [`assets/architecture-overview.drawio`](assets/architecture-overview.drawio) | [`assets/architecture-overview.png`](assets/architecture-overview.png) |
 | Mạng doanh nghiệp tham chiếu (SPAN/TAP) | Lý thuyết | [`assets/architecture-enterprise.drawio`](assets/architecture-enterprise.drawio) | [`assets/architecture-enterprise.png`](assets/architecture-enterprise.png) |
 | Ánh xạ tap Scenario 1 | Phụ lục A | [`assets/architecture-s1-taps.drawio`](assets/architecture-s1-taps.drawio) | [`assets/architecture-s1-taps.png`](assets/architecture-s1-taps.png) |
+| Lab VMware (S2–S4) | Scenario 2, 3, 4 | — (vẽ bằng script, không có .drawio) | [`assets/lab-vmware-s2-s4.png`](assets/lab-vmware-s2-s4.png) |
 | Threat Hunting workflow | Quy trình điều tra | [`assets/threat-hunting-workflow.drawio`](assets/threat-hunting-workflow.drawio) | [`assets/threat-hunting-workflow.png`](assets/threat-hunting-workflow.png) |
 
 Các PNG được xuất kèm XML nhúng, nên có thể mở thẳng trong [draw.io](https://app.diagrams.net) để chỉnh. Icon công nghệ (Ubuntu, QEMU, Docker, Nginx, Alpine, Elasticsearch, Kibana, Logstash, Wireshark, Metasploit) lấy từ bộ [Simple Icons](https://simpleicons.org); icon switch và laptop lấy từ thư viện shape có sẵn của draw.io.
@@ -114,6 +115,21 @@ Các PNG được xuất kèm XML nhúng, nên có thể mở thẳng trong [dra
 
 *Host quét Metasploitable 2 qua `lab-net`. Traffic không đi xuyên qua Security Onion; `tc mirred` chỉ sao chép frame từ `vnet2` (tap của Metasploitable) sang `vnet1` (NIC sniff của VM `rocky9`). Analyst vào SOC qua NIC quản lý `vnet0` trên mạng `default`.*
 
+### Lab VMware cho Scenario 2–4 (out-of-band, không cần mirror)
+
+![Kiến trúc lab VMware: hai dải mạng, sensor đọc trực tiếp VMnet2](assets/lab-vmware-s2-s4.png)
+
+*Kali (192.168.100.50) và Metasploitable 2 (192.168.100.188) nằm trên **VMnet2** — mạng kiểu hub của VMware Workstation nên mọi frame đều tới mọi máy cùng mạng. Security Onion 3.3.0 dùng hai NIC: **ens224** (không IP, PROMISC) trên VMnet2 để bắt gói và **ens160** (192.168.182.10) trên **VMnet8** để quản lý. Windows 10 (192.168.182.130) cũng ở VMnet8, chạy Elastic Agent gửi telemetry về Fleet :8220 và Elasticsearch :9200.*
+
+Vì VMnet2 hoạt động như một hub ảo, `không cần tc mirred/SPAN` như lab KVM: chỉ cần đặt NIC của sensor vào cùng mạng là thấy traffic. Đánh đổi: chỉ quan sát được traffic trong dải đó, không có cơ chế fail-closed như kiến trúc inline của S5/S6, và telemetry của endpoint đi đường VMnet8 nên **không** đi qua sensor.
+
+| | Scenario 2 | Scenario 3 | Scenario 4 |
+|---|---|---|---|
+| Máy tham gia | Kali → Metasploitable (SSH) | Kali → Metasploitable (HTTP) | Windows 10 + Elastic Agent |
+| Dải dữ liệu | VMnet2 `192.168.100.0/24` | VMnet2 | VMnet8 `192.168.182.0/24` |
+| Sensor thấy gì | `zeek.ssh`, PCAP | `zeek.http`, alert ET, PCAP | không thấy — telemetry do agent gửi |
+| Bằng chứng chính | auth.log + alert + pcap | alert + request gốc + pcap | Sysmon Event ID 1 + alert EDR |
+
 ### So sánh topology giữa các scenario
 
 | | Scenario 1 | Scenario 5 | Scenario 6 |
@@ -127,7 +143,7 @@ Các PNG được xuất kèm XML nhúng, nên có thể mở thẳng trong [dra
 | Mạng quản lý | `default` `192.168.122.0/24`, NIC `vnet0`/`enp1s0` | `virbr0` `192.168.122.0/24`, `enp1s0` `192.168.122.10` | Như S5; `sshhost` có thêm `eth2` `192.168.122.30` cho Elastic Agent → Fleet `:8220` / Logstash `:5055` |
 | Nếu sensor tắt | Mạng lab vẫn chạy, chỉ mất quan sát | Mạng đứt (fail-closed) | Mạng đứt (fail-closed) |
 
-Bảng này chỉ so sánh ba topology **KVM** có sơ đồ trong `assets/`. Scenario 2–4 chạy trên **VMware Workstation** (Kali + Metasploitable + Windows 10, VMnet2/VMnet8) nên không có sơ đồ riêng ở đây — xem mục [Scenario 2](#scenario-2--ssh-authentication-attack-out-of-band-vmware), [Scenario 3](#scenario-3--web-attack-detection-bằng-signature-out-of-band-vmware) và [Scenario 4](#scenario-4--endpoint-windows-sysmon--elastic-defend-vmware).
+Bảng này chỉ so sánh ba topology **KVM**. Topology của lab VMware (Scenario 2–4) nằm ở mục [Lab VMware cho Scenario 2–4](#lab-vmware-cho-scenario-24-out-of-band-không-cần-mirror) ngay trên.
 
 ## Architecture dành cho project (inline + containers)
 
