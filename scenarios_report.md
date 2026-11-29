@@ -433,6 +433,8 @@ Nội dung 6 Case, đã đủ bằng chứng để điền:
 - **Console VNC không mật khẩu vẫn bật** trên `kali` (5903) và `Metasploitable` (5902). Đã thử gỡ tự động nhưng **bị chặn bởi sandbox** (ổ D chỉ đọc với phiên hiện tại), nên để lại. Chỉ truy cập được từ chính máy host (Windows firewall chặn từ ngoài). Muốn gỡ: tắt VM → xoá 2 dòng `RemoteDisplay.vnc.*` trong file .vmx → bật lại.
 - OpenCanary và HTTP server của Scenario 5 chạy dạng tiến trình tạm, đã dừng sau reboot; chạy lại theo §7.6 và §7.5 khi cần demo.
 
+Chi tiết năm lỗi hạ tầng khi đưa endpoint Windows vào giám sát, các hạn chế của thực nghiệm và cách phân biệt alert EDR với log Sysmon: xem [`docs/lab-troubleshooting.md`](docs/lab-troubleshooting.md).
+
 ## 7.9. Video demo (quay 2026-11-29)
 
 Năm video demo được quay trực tiếp từ console của VM Kali trong lúc chạy lại kịch bản thật (không dàn dựng lại

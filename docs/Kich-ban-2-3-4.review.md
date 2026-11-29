@@ -229,41 +229,26 @@ powershell.exe -NoProfile -WindowStyle Hidden -EncodedCommand <base64>
 
 event.code:1 AND process.command_line:*SO-LAB-POWERSHELL*
 
-## A.3.3. Năm lỗi hạ tầng đã gặp và cách xử lý
+## A.3.3. Trạng thái triển khai
 
-Đây là phần đóng góp kỹ thuật chính của kịch bản: cả năm lỗi đều gặp thật khi triển khai, mỗi lỗi đều có triệu chứng và cách xử lý kiểm chứng được.
-
-Bảng 5. Năm lỗi hạ tầng khi đưa endpoint Windows vào giám sát
-
-# | Triệu chứng | Nguyên nhân | Cách xử lý
-1 | Không kết nối được cổng 8220 | Chuỗi DOCKER-USER của SO chỉ mở 80/443 cho nhóm analyst; 8220 thuộc nhóm elastic_agent_endpoint | so-firewall includehost elastic_agent_endpoint 192.168.182.0/24 --apply
-2 | Cổng 9200 đóng từ endpoint | Output của agent đi thẳng Elasticsearch:9200, chỉ mở cho nhóm eval | so-firewall includehost eval 192.168.182.0/24 --apply
-3 | lookup shyonion … no such host / agent check-in nhưng không gửi được dữ liệu | Policy đẩy dữ liệu tới https://shyonion:9200 (hostname nội bộ); endpoint không có DNS nội bộ. Fleet dùng IP nên check-in vẫn xanh, che mất lỗi | Thêm 192.168.182.10 shyonion vào hosts của endpoint (Linux: /etc/hosts, Windows: C:\Windows\System32\drivers\etc\hosts)
-4 | x509: certificate signed by unknown authority | CA tự ký của SO chưa có trong trust store. Cờ --insecure chỉ bỏ qua kiểm tra khi enroll với Fleet, còn output gửi Elasticsearch vẫn kiểm CA | Chép /etc/pki/ca.crt từ sensor sang endpoint; Linux: /usr/local/share/ca-certificates + update-ca-certificates; Windows: Import-Certificate vào Cert:\LocalMachine\Root
-5 | Kênh Sysmon không có dữ liệu dù Sysmon đã chạy | Agent khởi động trước khi Sysmon tạo kênh Microsoft-Windows-Sysmon/Operational | Restart-Service elastic-agent sau khi cài Sysmon
-
-
-
-## A.3.4. Trạng thái triển khai
-
-Bảng 6. Cấu hình endpoint Windows sau khi enroll
+Bảng 5. Cấu hình endpoint Windows sau khi enroll
 
 Hạng mục | Giá trị
-Agent | DESKTOP-A0IFTCS — 192.168.182.130 — Elastic Agent 9.4.5
-Policy | endpoints-initial
-Kênh winlog đã bật | sysmon_operational, powershell_operational, security, system, application, forwarded
-Output của policy | https://shyonion:9200 — hostname nội bộ, phải có bản ghi hosts trên endpoint
-Check-in | 2026-11-29T07:55:17Z (khoảng 30 giây một lần)
+Agent / Policy | DESKTOP-A0IFTCS — 192.168.182.130 — Elastic Agent 9.4.5 — policy endpoints-initial
+Trạng thái | online, các component HEALTHY sau khi sửa phân giải hostname
+Kênh winlog | sysmon_operational, powershell_operational, security, system, application, forwarded
+Telemetry đã nhận (90 phút) | 1.004 sự kiện Sysmon event.code:1; 1.590 process event của Elastic Defend; 2 alert EDR
+Output | https://shyonion:9200 — cần bản ghi hosts 192.168.182.10 shyonion trên endpoint
 
 
 
 Hình 11. Fleet: agent DESKTOP-A0IFTCS đã enroll, policy bật 6 kênh winlog trong đó có sysmon_operational
 
-## A.3.5. Kết quả và bằng chứng trên endpoint
+## A.3.4. Kết quả và bằng chứng trên endpoint
 
 Sau khi cài Sysmon và khởi động lại agent, máy Windows ghi được sự kiện tiến trình cho đúng lệnh marker. Hai hình dưới trích từ bản ghi màn hình của chính máy endpoint (không qua SOC), nên chứng minh được cả phần cài đặt lẫn phần dữ liệu sinh ra.
 
-Bảng 7. Trường dữ liệu của Sysmon Event ID 1 cho lệnh marker
+Bảng 6. Trường dữ liệu của Sysmon Event ID 1 cho lệnh marker
 
 Trường trong Sysmon Event ID 1 | Giá trị ghi nhận
 Event ID | 1 — Process Create
@@ -280,9 +265,34 @@ Hình 12. Endpoint Windows: hostname, whoami và lệnh marker chạy trong Powe
 
 Hình 13. Sysmon Event ID 1 (Process Create) ghi nhận lệnh marker: thời gian UTC, user, tiến trình cha và hash SHA256
 
+Hình 14. Hunt trên SOC: event.code:1 AND process.command_line:*SO-LAB-POWERSHELL* trả về đúng 1 sự kiện của DESKTOP-A0IFTCS
+
+## A.3.5. Phát hiện của Elastic Defend (EDR)
+
+Ngoài Sysmon, cùng máy đó còn chạy Elastic Defend. Trong lúc kiểm tra AntiVirusProduct được cài trên máy bằng command: (Get-CimInstance –Namespace “root\SecurityCenter2” –ClassName AntiVirusProduct).
+
+Hình 15. Lệnh được gõ trên máy Windows 10, có cài Elastic Agent và đầy đủ tính năng của Elastic EDR (trial 30 ngày).
+
+Hình 16. Elastic Security hiện alert, thể hiện rằng hành vi trên đã khớp với rules detection của Elastic.
+
+Thì Elastic Security tự bắn alert Malicious Behavior Prevention với rule Suspicious Security Product Enumeration — không cần cấu hình thêm rule nào. Đây là bằng chứng EDR thật của kịch bản.
+
+Bảng 7. Alert do Elastic Defend sinh ra trên endpoint Windows
+
+Trường | Giá trị
+Rule | Suspicious Security Product Enumeration
+Message | Malicious Behavior Prevention Alert: Suspicious Security Product Enumeration
+Thời điểm | 2026-11-29T08:57:13Z và 2026-11-29T09:12:14Z
+Host / User | desktop-a0iftcs — windows
+Process / Action | powershell.exe — rule_detection
+
+
+
+Hình 17. Hai alert EDR và sự kiện Sysmon của lệnh marker, truy vấn trực tiếp trên sensor
+
 ## A.3.6. Bài học từ kịch bản
 
-Fleet chỉ kiểm tra được việc agent còn sống, không kiểm tra được việc agent có gửi được dữ liệu hay không. Vì vậy khi một endpoint đã enroll mà SOC không thấy log, phải kiểm tra ngay output (hostname, CA, cổng) chứ không dựa vào trạng thái xanh của Fleet. Đây cũng là lỗi khó thấy nhất trong năm lỗi ở Bảng 5.
+Fleet chỉ kiểm tra được việc agent còn sống, không kiểm tra được việc agent có gửi được dữ liệu hay không. Vì vậy khi một endpoint đã enroll mà SOC không thấy log, phải kiểm tra ngay output (hostname, CA, cổng) chứ không dựa vào trạng thái xanh của Fleet. Đây cũng là lỗi khó thấy nhất trong các lỗi triển khai đã gặp.
 
 ## A.3.7. Phụ lục — kết quả đã kiểm chứng trên endpoint Linux
 
@@ -299,20 +309,8 @@ bash | bash -c echo SO-LAB-POWERSHELL-MARKER-2026 | kali | zsh
 
 Trường process.hash.sha256 của sự kiện marker: a3240e3ca305f1482afce389898daece2551098b9862d6d540dcf5fa1822482f.
 
-Hình 14. Ba lệnh đáng ngờ chạy trên endpoint Linux (marker, payload Base64, thu thập thông tin hệ thống)
+Hình 18. Ba lệnh đáng ngờ chạy trên endpoint Linux (marker, payload Base64, thu thập thông tin hệ thống)
 
-Hình 15. Telemetry tiến trình của Elastic Defend: 1.375 sự kiện và các dòng lệnh đáng ngờ
+Hình 19. Telemetry tiến trình của Elastic Defend: 1.375 sự kiện và các dòng lệnh đáng ngờ
 
-Hình 16. Trường chi tiết: uname -a cho T1082, và user/tiến trình cha/hash của một sự kiện marker
-
-## A.4. Hạn chế của thực nghiệm
-
-• Chỉ kịch bản 3 có alert tự động từ Suricata (rule ET); kịch bản 2 và 4 là hunting thủ công vì hành vi không khớp signature mặc định nào, nên báo cáo không khẳng định có phát hiện tự động cho hai kịch bản đó.
-
-• Máy tấn công Kali đồng thời là endpoint được giám sát ở kịch bản 4; điều này giúp giảm số máy ảo nhưng không phản ánh mô hình doanh nghiệp, nơi endpoint và máy tấn công là hai hệ thống tách biệt.
-
-• Để agent gửi được dữ liệu, firewall của SO được mở cho cả dải 192.168.182.0/24 (cổng 8220 và 9200). Trong môi trường thật chỉ nên mở cho đúng IP của endpoint (/32) và bật xác thực mạnh hơn.
-
-• Các hình trong phụ lục là ảnh chụp console của máy trong lab, trong đó phần kết quả do các script truy vấn in ra — cùng index và cùng câu truy vấn với Hunt, nhưng không phải ảnh chụp giao diện SOC. Khi bảo vệ cần nói rõ điểm này để tránh hiểu nhầm là đã thao tác trên giao diện.
-
-• Đồng hồ của Metasploitable không đồng bộ NTP với sensor; khi đối chiếu thời gian giữa auth.log và Zeek phải quy đổi múi giờ (chênh 5 giờ) trước khi kết luận.
+Hình 20. Trường chi tiết: uname -a cho T1082, và user/tiến trình cha/hash của một sự kiện marker
