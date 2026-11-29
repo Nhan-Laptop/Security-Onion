@@ -30,7 +30,7 @@ Kịch bản | Thời điểm chạy (UTC) | Ghi chú
 
 
 
-Ghi chú về đồng hồ: máy mục tiêu Metasploitable ghi log theo giờ địa phương (UTC−5) và không đồng bộ NTP, trong khi Zeek và Elasticsearch ghi theo UTC. Vì vậy cùng một sự kiện có thể lệch 5 giờ giữa auth.log và truy vấn Elasticsearch; khi đối chiếu phải quy đổi múi giờ trước. Đây là hạn chế của lab, không phải sai lệch dữ liệu.
+Ghi chú về đồng hồ: máy mục tiêu Metasploitable ghi log theo giờ địa phương (UTC−5) và không đồng bộ NTP, trong khi Zeek và Elasticsearch ghi theo UTC. Ngoài chênh lệch 5 giờ do múi giờ, đồng hồ của Metasploitable còn nhanh khoảng 9 phút so với sensor (quan sát được khi so mốc thời gian của script và của auth.log trong cùng một lần chạy). Vì vậy khi đối chiếu phải quy đổi múi giờ và chấp nhận sai số vài phút. Đây là hạn chế của lab, không phải sai lệch dữ liệu.
 
 ## A.1. Kịch bản 2 — Mô phỏng tấn công xác thực SSH
 
@@ -56,9 +56,9 @@ echo "labuser:Lab@123456" | chpasswd
 
 Script là lớp bao quanh thư viện paramiko. Hydra và OpenSSH hiện đại không dùng được với OpenSSH 4.7p1 trên Metasploitable 2 vì hai bên không thoả thuận được thuật toán MAC (Hydra báo: kex error - no match for method mac algo client->server) và KEX; paramiko chấp nhận được bộ thuật toán cũ nên được dùng thay thế.
 
-3.  Kiểm tra nhật ký xác thực trên máy mục tiêu để xác định tài khoản bị dò và kết quả:
+3.  Kiểm tra nhật ký xác thực trên máy mục tiêu để xác định tài khoản bị dò và kết quả. Lệnh dưới đây được chạy từ Kali qua một phiên SSH sang máy mục tiêu (script rmsf.py), vì vậy nó xuất hiện trong ảnh chụp ở Hình 1:
 
-grep "Failed password" /var/log/auth.log | tail -6
+grep -E "Failed password|authentication failure" /var/log/auth.log | tail -12
 
 4.  Trên sensor, truy vấn metadata SSH mà Zeek ghi nhận:
 
@@ -71,62 +71,91 @@ Cả 6 lần đăng nhập đều thất bại, đúng như kỳ vọng của m�
 Bảng 3. Bằng chứng kịch bản 2 trên hai nguồn
 
 Nguồn bằng chứng | Nội dung ghi nhận được
-Máy mục tiêu (/var/log/auth.log) | 6 dòng Failed password for labuser from 192.168.100.50 port … ssh2, đánh dấu lúc 00:06:43 – 00:07:00 theo giờ máy mục tiêu (UTC−5), kèm 6 dòng pam_unix(sshd:auth): authentication failure
-Sensor — Zeek (zeek.ssh) | 7 bản ghi trong cửa sổ 5 phút, toàn bộ source.ip = 192.168.100.50. Zeek ghi theo phiên SSH ở tầng giao thức nên số bản ghi có thể lớn hơn số lần đăng nhập; con số chính xác về số lần thử là 6, lấy từ auth.log
+Máy mục tiêu (/var/log/auth.log) | 6 dòng Failed password for labuser from 192.168.100.50 port … ssh2, đánh dấu lúc 00:15:52 – 00:16:14 theo giờ máy mục tiêu (UTC−5), xen kẽ 6 dòng pam_unix(sshd:auth): authentication failure
+Sensor — Zeek (zeek.ssh) | 7 bản ghi trong cửa sổ 3 phút, toàn bộ source.ip = 192.168.100.50. Zeek ghi theo phiên SSH ở tầng giao thức nên số bản ghi có thể lớn hơn số lần đăng nhập; con số chính xác về số lần thử là 6, lấy từ auth.log
 
 
 
-Hình 1. Sáu lần dò mật khẩu thất bại và 6 dòng nhật ký auth.log tương ứng trên máy mục tiêu
+Hình 1. Sáu lần dò mật khẩu thất bại và 12 dòng nhật ký tương ứng (6 Failed password + 6 authentication failure) trên máy mục tiêu
 
-Hình 2. Truy vấn metadata zeek.ssh trên sensor: 7 phiên SSH, toàn bộ từ 192.168.100.50
+Hình 2. Truy vấn metadata zeek.ssh trên sensor: 7 phiên SSH trong 3 phút, toàn bộ từ 192.168.100.50
 
 ## A.1.4. Kết luận
 
 Zeek thấy được kết nối, phiên SSH và quá trình trao đổi banner, nhưng không thể giải mã nội dung phiên. Metadata mạng vì thế đủ để phát hiện một chuỗi đăng nhập bất thường, nhưng không đủ để khẳng định tài khoản nào bị dò và kết quả ra sao; nhật ký xác thực trên endpoint là nguồn quyết định để kết luận. Đây chính là lý do phải bổ sung telemetry endpoint ở kịch bản 4.
 
-## A.2. Kịch bản 3 — Hoạt động web đáng ngờ
+## A.2. Kịch bản 3 — Phát hiện tấn công web bằng signature
 
 ## A.2.1. Mục tiêu
 
-Tạo hai HTTP request vô hại nhưng có dấu hiệu nhận biết (marker) để chứng minh khả năng truy vết một request từ metadata của Zeek: ai gọi, gọi đường dẫn nào, bằng User-Agent gì và kết quả ra sao.
+Chứng minh chuỗi phát hiện đầy đủ đối với tấn công web: hành vi dò quét/khai thác đi qua sensor, Suricata khớp rule của bộ Emerging Threats và bắn alert, analyst dùng Hunt để lọc alert rồi lấy lại gói tin gốc trong bộ đệm PCAP của Suricata.
 
-Kỹ thuật ATT&CK: T1595.002 — Active Scanning: Vulnerability Scanning (ở mức thăm dò HTTP, không khai thác).
+Kỹ thuật ATT&CK: T1595.002 — Active Scanning: Vulnerability Scanning; T1190 — Exploit Public-Facing Application (thử khai thác Log4j, CVE-2021-44228).
+
+Đây là kịch bản duy nhất trong bộ sáu kịch bản có alert tự động, vì vậy nó là bằng chứng cho phần "detection" của báo cáo, không chỉ là hunting thủ công.
 
 ## A.2.2. Các bước thực hiện
 
-1.  Gửi request tới đường dẫn không tồn tại, có marker trong query string:
+1.  Gửi nhóm request dò đường dẫn và file nhạy cảm (đều vô hại với máy chủ, chỉ để khớp signature):
 
-curl -i "http://192.168.100.188/does-not-exist?lab=SO-SCENARIO3"
+curl -s -o /dev/null -w '%{http_code}' --path-as-is 'http://192.168.100.188/../../../../etc/passwd'
 
-2.  Gửi request thứ hai với User-Agent tuỳ chỉnh:
+for p in /.env /.git/config /phpinfo.php; do curl -s -o /dev/null http://192.168.100.188$p; done
 
-curl -i -A "SO-LAB-TEST" http://192.168.100.188/
+2.  Gửi request mang User-Agent của sqlmap:
 
-3.  Truy vấn metadata HTTP trên sensor:
+curl -s -o /dev/null -A 'sqlmap/1.7.2#stable' 'http://192.168.100.188/?id=1'
 
-event.dataset:"zeek.http" AND destination.ip:192.168.100.188
+3.  Gửi payload JNDI của Log4j trong cả User-Agent lẫn URI:
+
+curl -s -o /dev/null -A '${jndi:ldap://127.0.0.1:1389/a}' \
+
+'http://192.168.100.188/?x=${jndi:ldap://127.0.0.1:1389/a}'
+
+4.  Trên SOC, mở Alerts để xem alert mới, sau đó dùng Hunt lọc theo đích:
+
+event.dataset:"suricata.alert" AND destination.ip:192.168.100.188
+
+event.dataset:suricata.alert AND rule.name:*log4j*
+
+5.  Lấy lại gói tin gốc: tìm pcap mới nhất trong bộ đệm của Suricata và lọc payload:
+
+F=$(ls -t /nsm/suripcap/1/* | head -1)
+
+tcpdump -nn -r $F -A 'tcp port 80 and host 192.168.100.188' | grep -A4 jndi
 
 ## A.2.3. Kết quả và bằng chứng
 
-Hai request được gửi cách nhau 19 giây, đúng như hai lệnh curl ở trên.
+Các request không khai thác được gì (máy chủ trả 404/400/200), nhưng đều khớp rule nên Suricata bắn alert thật. Trong 10 phút quanh lần chạy, SOC ghi nhận 20 alert mức medium trở lên cho đích 192.168.100.188.
 
-Bảng 4. Hai request marker nhìn từ phía máy chủ web
+Bảng 4. Các alert Suricata bắn cho chuỗi request dò quét
 
-Thời điểm (GMT, theo header) | Method | URI | User-Agent | Status
-29/11/2026 04:59:52 | GET | /does-not-exist?lab=SO-SCENARIO3 | curl/8.20.0 | 404
-29/11/2026 05:00:11 | GET | / | SO-LAB-TEST | 200
+Rule (Emerging Threats) | Mức | Category | Số alert
+ET EXPLOIT Apache log4j RCE Attempt (http ldap) — CVE-2021-44228 | high | Attempted Administrator Privilege Gain | 1
+ET EXPLOIT Apache log4j RCE Attempt (tcp ldap) — CVE-2021-44228 | medium | Attempted Administrator Privilege Gain | 1
+ET EXPLOIT Apache log4j RCE Attempt — lower/upper TCP Bypass M2 | medium | Attempted Administrator Privilege Gain | 1
+ET WEB_SERVER /etc/passwd Detected in URI (sid 2049400) | medium | Attempted Information Leak | 2
+ET SCAN Sqlmap SQL Injection Scan | medium | Web Application Attack | 2
+ET WEB_SERVER WEB-PHP phpinfo access | medium | Attempted Information Leak | 1
+ET INFO Request to Hidden Environment File - Inbound | low | Bad Unknown Traffic | 1
 
 
 
-Bản ghi zeek.http tương ứng (Hình 3) giữ nguyên method, URI đầy đủ kể cả query string, User-Agent và mã trạng thái. Ngoài ra bản ghi còn có trường virtual_host (tên miền/IP mà client gửi trong header Host) và số byte phản hồi.
+Alert Log4j có sid 2034647 và severity high; trường network.data.decoded trong alert lưu nguyên request HTTP, gồm cả User-Agent chứa payload JNDI — tức analyst thấy được nội dung tấn công ngay trong bản ghi alert, không cần mở file pcap.
 
-Hình 3. Hai request vô hại gửi từ Kali, kèm header thời gian do máy chủ trả về
+Hình 3. Bốn nhóm request dò quét gửi từ Kali; máy chủ trả 400/404/200 nhưng đủ để khớp signature
 
-Hình 4. Metadata zeek.http trên sensor: đủ method, URI, User-Agent và mã trạng thái
+Hình 4. Giao diện Alerts của SOC: 60 alert, 15 nhóm, trong đó có Log4j, sqlmap và /etc/passwd
+
+Hình 5. Hunt với query event.dataset:suricata.alert AND rule.name:*log4j* trả về 14 alert và bảng sự kiện
+
+Hình 6. Truy vấn alert trên sensor: tên rule, mức severity, category và request HTTP gốc của alert Log4j
+
+Hình 7. Lấy lại gói tin: pcap mới nhất của Suricata chứa đúng payload JNDI đã gửi
 
 ## A.2.4. Kết luận
 
-Với marker vô hại, analyst chứng minh được chuỗi phát hiện – truy vết – kết luận mà không cần thực hiện khai thác SQLi/XSS thật. Đây là cách kiểm thử pipeline đúng đắn cho môi trường lab.
+Chuỗi bằng chứng khép kín ở ba lớp: alert (rule, sid, severity, category) → Hunt (lọc và đếm theo rule) → packet (payload gốc trong pcap). So với hai request marker ở bản trước, kịch bản này chứng minh được năng lực phát hiện của sensor chứ không chỉ khả năng đọc metadata HTTP. Toàn bộ request đều vô hại với máy chủ, không có khai thác thật nào được thực hiện.
 
 ## A.3. Kịch bản 4 — Phát hiện trên endpoint
 
@@ -186,20 +215,23 @@ Trường bằng chứng | user.name, process.name, process.parent.name, process
 
 
 
-Bảng 7. Ba dòng lệnh đáng ngờ lấy từ telemetry tiến trình
+Bảng 7. Bốn dòng lệnh đáng ngờ lấy từ telemetry tiến trình
 
 Tiến trình | Command line | User | Tiến trình cha
-bash | bash -c echo SO-LAB-POWERSHELL-MARKER-2026 | kali | zsh
-bash | bash -c echo ZWNobyBTTy1MQUItQkFTRTY0LURFQ09ERUQ= | base64 -d | bash | kali | zsh
 base64 | base64 -d | kali | bash
+bash | bash -c echo ZWNobyBTTy1MQUItQkFTRTY0LURFQ09ERUQ= | base64 -d | bash | kali | bash
+bash | bash -c echo ZWNobyBTTy1MQUItQkFTRTY0LURFQ09ERUQ= | base64 -d | bash (bản ghi thứ hai) | kali | bash
+bash | bash -c echo SO-LAB-POWERSHELL-MARKER-2026 | kali | zsh
 
 
 
-Với cùng sự kiện của dòng đầu tiên, trường process.hash.sha256 có giá trị a3240e3ca305f1482afce389898daece2551098b9862d6d540dcf5fa1822482f — đủ để đối chiếu mẫu khi cần.
+Dòng thứ hai và thứ ba trùng nội dung vì cùng một tiến trình được ghi ở hai thời điểm (sự kiện bắt đầu và kết thúc), không phải hai lần chạy khác nhau. Bảng sao đúng bốn dòng hiển thị trong Hình 6.
 
-Hình 5. Ba lệnh đáng ngờ chạy trên endpoint (marker, payload Base64, thu thập thông tin hệ thống)
+Hình 8. Ba lệnh đáng ngờ chạy trên endpoint (marker, payload Base64, thu thập thông tin hệ thống)
 
-Hình 6. Telemetry tiến trình trên sensor: 1.375 sự kiện và các dòng lệnh đáng ngờ
+Hình 9. Telemetry tiến trình trên sensor: 1.375 sự kiện và các dòng lệnh đáng ngờ
+
+Hình 10. Trường chi tiết của sự kiện: uname -a cho T1082, và user/tiến trình cha/hash của một sự kiện marker
 
 ## A.3.5. Kết luận
 
@@ -207,10 +239,12 @@ Chuỗi Elastic Agent → Fleet → Elasticsearch → Hunt hoạt động đầy
 
 ## A.4. Hạn chế của thực nghiệm
 
-• Toàn bộ quá trình điều tra ở ba kịch bản trên là hunting thủ công bằng truy vấn: chưa ghi nhận alert tự động nào từ Suricata hay Elastic Defend cho các hành vi này, nên báo cáo không khẳng định có phát hiện tự động.
+• Chỉ kịch bản 3 có alert tự động từ Suricata (rule ET); kịch bản 2 và 4 là hunting thủ công vì hành vi không khớp signature mặc định nào, nên báo cáo không khẳng định có phát hiện tự động cho hai kịch bản đó.
 
 • Máy tấn công Kali đồng thời là endpoint được giám sát ở kịch bản 4; điều này giúp giảm số máy ảo nhưng không phản ánh mô hình doanh nghiệp, nơi endpoint và máy tấn công là hai hệ thống tách biệt.
 
 • Để agent gửi được dữ liệu, firewall của SO được mở cho cả dải 192.168.182.0/24 (cổng 8220 và 9200). Trong môi trường thật chỉ nên mở cho đúng IP của endpoint (/32) và bật xác thực mạnh hơn.
+
+• Các hình trong phụ lục là ảnh chụp console của máy trong lab, trong đó phần kết quả do các script truy vấn in ra — cùng index và cùng câu truy vấn với Hunt, nhưng không phải ảnh chụp giao diện SOC. Khi bảo vệ cần nói rõ điểm này để tránh hiểu nhầm là đã thao tác trên giao diện.
 
 • Đồng hồ của Metasploitable không đồng bộ NTP với sensor; khi đối chiếu thời gian giữa auth.log và Zeek phải quy đổi múi giờ (chênh 5 giờ) trước khi kết luận.

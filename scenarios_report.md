@@ -285,25 +285,41 @@ sudo nmap -sS -Pn -p 1-1000 -T3 --reason 192.168.100.188 -oN s1-scan.txt -oG s1-
 
 **Artifact:** `evidence/scenario2-auth-attack.log`, `s2-zeek-ssh.json`, `s2-msf-authlog-failed.txt`.
 
-## 7.3. Scenario 3 — Suspicious Web Activity ✅
+## 7.3. Scenario 3 — Phát hiện tấn công web bằng signature (nâng cấp) ✅
 
-**Thực hiện (Kali → Apache 2.2.8 trên Metasploitable):**
+Bản đầu của kịch bản chỉ gửi 2 request marker rồi đọc `zeek.http`: đủ chứng minh "Zeek đọc được HTTP" nhưng **không có alert nào**, nên nó là mục yếu nhất trong 6 kịch bản. Bản hiện tại nâng thành kịch bản **có alert tự động** — kịch bản duy nhất trong bộ sáu chứng minh được năng lực phát hiện của sensor.
+
+Dùng chính bộ rule ET đang bật (52.821 rule), không viết custom rule (SO 3.3 đã bỏ `so-rule`).
+
+**Thực hiện (Kali 192.168.100.50 → Apache 2.2.8 trên Metasploitable 192.168.100.188):**
 
 ```bash
-curl -i "http://192.168.100.188/does-not-exist?lab=SO-SCENARIO3"
-curl -i -A "SO-LAB-TEST" "http://192.168.100.188/"
+curl --path-as-is "http://192.168.100.188/../../../../etc/passwd"
+for p in /.env /.git/config /phpinfo.php; do curl "http://192.168.100.188$p"; done
+curl -A "sqlmap/1.7.2#stable" "http://192.168.100.188/?id=1"
+curl -A '${jndi:ldap://127.0.0.1:1389/a}' 'http://192.168.100.188/?x=${jndi:ldap://127.0.0.1:1389/a}'
 ```
 
-**Bằng chứng `zeek.http` (14:04:42 UTC):**
+**Alert Suricata (10 phút quanh lần chạy — 20 alert mức ≥ medium):**
 
-| method | uri | user-agent | status | virtual_host |
-|---|---|---|---|---|
-| GET | `/does-not-exist?lab=SO-SCENARIO3` | `curl/8.20.0` | 404 | 192.168.100.188 |
-| GET | `/` | `SO-LAB-TEST` | 200 | 192.168.100.188 |
+| Rule | Mức | Category |
+|---|---|---|
+| ET EXPLOIT Apache log4j RCE Attempt (http ldap) — **sid 2034647** | high | Attempted Administrator Privilege Gain |
+| ET EXPLOIT Apache log4j RCE Attempt (tcp ldap / bypass M2) | medium | Attempted Administrator Privilege Gain |
+| ET WEB_SERVER /etc/passwd Detected in URI — **sid 2049400** | medium | Attempted Information Leak |
+| ET SCAN Sqlmap SQL Injection Scan | medium | Web Application Attack |
+| ET WEB_SERVER WEB-PHP phpinfo access | medium | Attempted Information Leak |
+| ET INFO Request to Hidden Environment File - Inbound | low | Bad Unknown Traffic |
 
-Analyst trả lời được đủ: **ai gọi, gọi cái gì, bằng UA nào, kết quả ra sao** — chỉ từ metadata, không cần đọc payload. Marker vô hại, không có khai thác SQLi/XSS.
+**Chuỗi bằng chứng ba lớp:**
 
-**Artifact:** `evidence/s3-zeek-http-markers.json`.
+1. **Alert** — SOC › Alerts: 60 alert / 15 nhóm / 10 critical-high, có dòng Log4j, sqlmap, /etc/passwd. Alert Log4j lưu nguyên `network.data.decoded` = request HTTP gồm cả `User-Agent: ${jndi:...}` → analyst thấy nội dung tấn công ngay trong alert, không cần mở pcap.
+2. **Hunt** — `event.dataset:suricata.alert AND rule.name:*log4j*` → **14 alert**, bảng sự kiện đủ src/dst/port/rule.
+3. **Packet** — `/nsm/suripcap/1/so-pcap.*` (ring buffer 23 file / 1 GB, Suricata `pcap-log`) grep ra đúng payload JNDI đã gửi.
+
+Toàn bộ request đều vô hại với máy chủ (trả 400/404/200), **không có khai thác thật** nào được thực hiện — chỉ kiểm thử pipeline phát hiện.
+
+**Artifact:** `evidence/s3-suricata-alerts.json` (45 alert, lưu 25 bản ghi đầy đủ). Bản cũ `evidence/s3-zeek-http-markers.json` vẫn giữ để đối chiếu.
 
 ## 7.4. Scenario 4 — Endpoint Detection (T1059.001 / T1082) ✅
 
@@ -426,7 +442,7 @@ bằng slide), sau đó ghép title/outro. Mỗi video đi theo một mạch: **
 | Video | Thời lượng | Kịch bản |
 |---|---|---|
 | `demo/scenario2_ssh_bruteforce_final.mp4` | 1:36 | 6 lần dò mật khẩu SSH → `Failed password` trong auth.log → `zeek.ssh` |
-| `demo/scenario3_suspicious_web_final.mp4` | 1:11 | request 404 có marker + UA `SO-LAB-TEST` → `zeek.http` |
+| `demo/final/scenario3_web_alerts_final.mp4` | 1:59 | 4 nhóm request scanner → alert ET thật → **UI SOC: Alerts + Hunt query** → pcap chứa payload JNDI |
 | `demo/scenario4_endpoint_detection_final.mp4` | 1:09 | marker + payload base64 → `endpoint.events.process` |
 | `demo/scenario5_file_transfer_final.mp4` | 1:20 | SHA256 khớp hai đầu → `zeek.http` + `zeek.file` |
 | `demo/scenario6_honeypot_final.mp4` | 1:13 | kết nối tới canary 2222/8081 → log OpenCanary `logtype 4000` → Zeek |

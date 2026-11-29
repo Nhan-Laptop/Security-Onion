@@ -6,12 +6,16 @@ sau đó cắt ghép title/outro. Mỗi video đi theo một mạch: **hành vi 
 | Video | Thời lượng | Nội dung |
 |---|---|---|
 | `scenario2_ssh_bruteforce_final.mp4` | 1:36 | 6 lần dò mật khẩu SSH, `Failed password` trong auth.log của target, rồi `zeek.ssh` trên sensor |
-| `scenario3_suspicious_web_final.mp4` | 1:11 | request 404 có marker + User-Agent `SO-LAB-TEST`, rồi `zeek.http` |
+| `scenario3_web_alerts_final.mp4` | 1:59 | 4 nhóm request scanner (path traversal, `.env`, sqlmap, Log4j JNDI) → alert ET thật → **giao diện SOC: Alerts + Hunt** → pcap chứa payload |
 | `scenario4_endpoint_detection_final.mp4` | 1:09 | marker + payload base64 trên endpoint, rồi `endpoint.events.process` (user, cmdline) |
 | `scenario5_file_transfer_final.mp4` | 1:20 | SHA256 khớp hai đầu, rồi `zeek.http` + `zeek.file` |
 | `scenario6_honeypot_final.mp4` | 1:13 | kết nối tới canary 2222/8081, log OpenCanary `logtype 4000`, rồi Zeek |
 
 Bản thô (không title) và frame nằm ở `D:\securityonion\demo\`.
+
+Riêng kịch bản 3 có thêm đoạn quay **giao diện SOC** (`ui_s3.mp4`, thu qua Chrome DevTools Protocol),
+ghép vào giữa clip console: công cụ `htools/cdp_demo.py` (Windows Python + Chrome headless, cookie Kratos
+nạp sẵn) điều khiển `Alerts` → `Hunt` và ghi screencast.
 
 ## Cách quay lại
 
