@@ -259,15 +259,36 @@ Check-in | 2026-11-29T07:55:17Z (khoảng 30 giây một lần)
 
 Hình 11. Fleet: agent DESKTOP-A0IFTCS đã enroll, policy bật 6 kênh winlog trong đó có sysmon_operational
 
-## A.3.5. Bài học từ kịch bản
+## A.3.5. Kết quả và bằng chứng trên endpoint
+
+Sau khi cài Sysmon và khởi động lại agent, máy Windows ghi được sự kiện tiến trình cho đúng lệnh marker. Hai hình dưới trích từ bản ghi màn hình của chính máy endpoint (không qua SOC), nên chứng minh được cả phần cài đặt lẫn phần dữ liệu sinh ra.
+
+Bảng 7. Trường dữ liệu của Sysmon Event ID 1 cho lệnh marker
+
+Trường trong Sysmon Event ID 1 | Giá trị ghi nhận
+Event ID | 1 — Process Create
+UtcTime | 2026-11-29 08:31:20.398 (và 08:31:20.359 cho tiến trình cha)
+Computer / User | DESKTOP-A0IFTCS — DESKTOP-A0IFTCS\windows
+Image | C:\Windows\System32\conhost.exe; C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+ParentImage | C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe (cha của conhost)
+Hashes | SHA256=B02EE54FB2EC6967338611... (conhost), SHA256=9785001B0DCF755... (powershell)
+Lệnh đã chạy | powershell.exe -NoProfile -Command "Write-Output 'SO-LAB-POWERSHELL-MARKER-2026'"
+
+
+
+Hình 12. Endpoint Windows: hostname, whoami và lệnh marker chạy trong PowerShell
+
+Hình 13. Sysmon Event ID 1 (Process Create) ghi nhận lệnh marker: thời gian UTC, user, tiến trình cha và hash SHA256
+
+## A.3.6. Bài học từ kịch bản
 
 Fleet chỉ kiểm tra được việc agent còn sống, không kiểm tra được việc agent có gửi được dữ liệu hay không. Vì vậy khi một endpoint đã enroll mà SOC không thấy log, phải kiểm tra ngay output (hostname, CA, cổng) chứ không dựa vào trạng thái xanh của Fleet. Đây cũng là lỗi khó thấy nhất trong năm lỗi ở Bảng 5.
 
-## A.3.6. Phụ lục — kết quả đã kiểm chứng trên endpoint Linux
+## A.3.7. Phụ lục — kết quả đã kiểm chứng trên endpoint Linux
 
 Trước khi có quyền cài Sysmon trên máy Windows, kịch bản được chạy thay thế trên Kali với Elastic Defend. Số liệu dưới đây là thật và đã kiểm chứng, giữ lại để đối chiếu cơ chế ghi nhận command line giữa hai nền tảng.
 
-Bảng 7. Ba dòng lệnh đáng ngờ ghi nhận bởi Elastic Defend trên Kali
+Bảng 8. Ba dòng lệnh đáng ngờ ghi nhận bởi Elastic Defend trên Kali
 
 Tiến trình | Command line | User | Tiến trình cha
 base64 | base64 -d | kali | bash
@@ -278,11 +299,11 @@ bash | bash -c echo SO-LAB-POWERSHELL-MARKER-2026 | kali | zsh
 
 Trường process.hash.sha256 của sự kiện marker: a3240e3ca305f1482afce389898daece2551098b9862d6d540dcf5fa1822482f.
 
-Hình 12. Ba lệnh đáng ngờ chạy trên endpoint Linux (marker, payload Base64, thu thập thông tin hệ thống)
+Hình 14. Ba lệnh đáng ngờ chạy trên endpoint Linux (marker, payload Base64, thu thập thông tin hệ thống)
 
-Hình 13. Telemetry tiến trình của Elastic Defend: 1.375 sự kiện và các dòng lệnh đáng ngờ
+Hình 15. Telemetry tiến trình của Elastic Defend: 1.375 sự kiện và các dòng lệnh đáng ngờ
 
-Hình 14. Trường chi tiết: uname -a cho T1082, và user/tiến trình cha/hash của một sự kiện marker
+Hình 16. Trường chi tiết: uname -a cho T1082, và user/tiến trình cha/hash của một sự kiện marker
 
 ## A.4. Hạn chế của thực nghiệm
 
