@@ -27,3 +27,5 @@ file_iso/
 .keys/
 .agent/
 .env
+
+CLAUDE.md
