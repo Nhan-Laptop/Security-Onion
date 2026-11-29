@@ -30,6 +30,12 @@ echo "labuser:Lab@123456" | chpasswd
 
 Hydra 9.7 không dùng được với OpenSSH 4.7p1 của Metasploitable (lỗi `kex error: no match for method mac`); script tự chuyển sang paramiko.
 
+## Sơ đồ kiến trúc
+
+![Kiến trúc lab Scenario 2: sensor thụ động trên VMnet2](../../../assets/lab-vmware-s2-architecture.png)
+
+*Sensor chỉ nhận bản sao frame qua `ens224` (PROMISC), không nằm trên đường đi của gói tin; traffic quản lý và telemetry đi đường `VMnet8`.*
+
 ## Bằng chứng
 
 | Nguồn | Nội dung | Trạng thái |
