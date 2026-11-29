@@ -1,0 +1,97 @@
+// Scenario 1 — Network Service Scanning (out-of-band). Nguồn: src/scenarios/s1/readme.md
+const A = "F2A33A", T = "0E8F83", RED = "D8452B", INK = "0F1B2D", WH = "FFFFFF";
+const EV = "src/scenarios/s1/evidence/";
+
+module.exports = {
+  id: "s1",
+  section: "Scenario 1",
+  kicker: "SCENARIO 1 · NETWORK SCANNING · OUT-OF-BAND",
+  accent: A,
+  slides: [
+    {
+      layout: "section",
+      n: "01",
+      title: "Network Service Scanning",
+      subtitle: "Một máy quét nhiều cổng của mục tiêu. Security Onion nhận bản sao traffic và phải trả lời: ai quét, máy nào, cổng nào, khi nào?",
+      tags: ["T1046", "Out-of-band", "Security Onion 3.3.0", "Zeek conn"],
+      notes: "Scenario 1 là reconnaissance. Không khai thác lỗ hổng, chỉ quan sát dấu vết quét cổng.",
+    },
+    {
+      layout: "figure",
+      title: "Sensor chỉ nhận bản sao traffic",
+      image: "src/scenarios/s1/s1-topology.png",
+      imageW: 7.7,
+      bullets: [
+        ["Host", "192.168.100.1 chạy nmap"],
+        ["Mục tiêu", "Metasploitable 2, 192.168.100.188"],
+        ["Mirror", "tc mirred copy frame từ vnet2 (tap mục tiêu) sang vnet1 (NIC sniff của Security Onion)"],
+        ["Quản lý", "Analyst vào SOC qua vnet0, tách khỏi đường sniff"],
+      ],
+      takeaway: "Cùng lab-net chưa đủ: unicast không tự tới NIC sniff, phải mirror.",
+      notes: "Traffic không đi xuyên Security Onion. Nếu sensor chết, mạng lab vẫn chạy, chỉ mất khả năng quan sát. Security Onion không tự thấy unicast chỉ vì NIC sniff nằm cùng lab-net.",
+    },
+    {
+      layout: "terminal",
+      title: "Dựng mirror rồi quét",
+      size: 14,
+      codeW: 7.9,
+      lines: [
+        "# Host: mirror vnet2 (mục tiêu) sang vnet1 (sniff)",
+        "$ sudo tc qdisc add dev vnet2 clsact",
+        "$ sudo tc filter add dev vnet2 ingress pref 49151 \\",
+        "    matchall action mirred egress mirror dev vnet1",
+        "$ sudo tc filter add dev vnet2 egress pref 49151 \\",
+        "    matchall action mirred egress mirror dev vnet1",
+        "",
+        "# Quét 1000 cổng đầu bằng SYN",
+        "$ sudo nmap -sS -Pn -p 1-1000 -T3 --reason \\",
+        "    192.168.100.188 -oN scan.txt",
+      ],
+      panelTitle: "Ý nghĩa tuỳ chọn nmap",
+      bullets: [
+        ["-sS", "TCP SYN scan"],
+        ["-Pn", "không bỏ qua mục tiêu vì host discovery"],
+        ["-p 1-1000", "chỉ 1000 cổng đầu"],
+        ["--reason", "vì sao open/closed"],
+        ["-oN", "lưu bằng chứng dạng text"],
+      ],
+      fontSize: 15,
+      takeaway: "Mirror cả ingress và egress của vnet2 để thấy hai chiều.",
+      notes: "Phải thấy 'listening on' của tcpdump trong Security Onion trước khi chạy nmap. Lệnh nmap phải nằm trên một dòng. Sau demo chỉ xoá đúng hai filter pref 49151.",
+    },
+    {
+      layout: "stats",
+      title: "Kết quả: một cổng, một kết nối",
+      stats: [
+        { value: "12", label: "cổng mở: FTP, SSH, Telnet, HTTP, SMB…", fill: A, ink: INK },
+        { value: "988", label: "cổng đóng", fill: "EEF2F6" },
+        { value: "1.000", label: "sự kiện zeek.conn trong Hunt", fill: INK, ink: WH, color: A },
+      ],
+      query: 'event.dataset:"zeek.conn" AND destination.ip:"192.168.100.188"',
+      bullets: [
+        ["source.ip", "192.168.100.1, một nguồn duy nhất"],
+        ["destination.port", "nhiều giá trị khác nhau trong thời gian ngắn"],
+        ["Cổng đóng", "conn_state: REJ"],
+      ],
+      fontSize: 17,
+      takeaway: "Số sự kiện bằng số cổng quét: 1.000 cổng, 1.000 kết nối.",
+      notes: "Nmap tìm thấy 12 cổng mở, 988 cổng đóng. Hunt cho đúng 1.000 sự kiện zeek.conn, mỗi cổng một kết nối. Không dùng query mặc định của Hunt vì nó chỉ hiện log Elastic Agent.",
+    },
+    {
+      layout: "figure",
+      title: "Trả lời năm câu hỏi từ Hunt",
+      image: EV + "s1-05-nmap-va-tcpdump.png",
+      imageW: 7.3,
+      caption: "SOC → Hunt: Total Found 1,000 (Security Onion 3.3.0)",
+      bullets: [
+        ["Ai?", "source.ip 192.168.100.1"],
+        ["Máy nào?", "destination.ip 192.168.100.188"],
+        ["Cổng nào?", "mỗi destination.port một event"],
+        ["Khi nào?", "soc_timestamp từng event"],
+        ["Bằng chứng packet?", "tcpdump thấy SYN; pivot PCAP chưa xác minh"],
+      ],
+      takeaway: "Chưa xác minh: alert Suricata, pivot PCAP, Case. Chỉ kết luận “Zeek ghi nhận quét”.",
+      notes: "Ghi nhận trung thực: chỉ khẳng định điều có bằng chứng. Không ghi Suricata phát hiện nếu không có alert trong Alerts.",
+    },
+  ],
+};

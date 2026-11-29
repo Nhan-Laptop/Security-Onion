@@ -24,6 +24,10 @@ Kali (`192.168.100.50`) gửi request tới Apache 2.2.8 trên Metasploitable (`
 
 #### 4.5.2.2. Mô hình triển khai
 
+![Mô hình triển khai Kịch bản 3](../../../assets/architecture-s3-web.png)
+
+*Hình 4.5-0: Mô hình triển khai Kịch bản 3 — Web attack detection bằng rule ET trên VMnet2*
+
 Bốn nhóm request tương ứng bốn nhóm rule: path traversal (`/etc/passwd`), truy cập file nhạy cảm (`.env`, `.git/config`, `phpinfo`), giả User-Agent sqlmap, và payload JNDI của Log4j gửi trong cả header lẫn URI.
 
 #### 4.5.2.3. Mô tả các thành phần

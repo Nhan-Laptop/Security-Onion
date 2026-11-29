@@ -24,6 +24,10 @@ Máy endpoint là **DESKTOP-A0IFTCS** (`192.168.182.130`, cùng dải quản lý
 
 #### 4.6.2.2. Mô hình triển khai
 
+![Mô hình triển khai Kịch bản 4](../../../assets/architecture-s4-endpoint.png)
+
+*Hình 4.6-0: Mô hình triển khai Kịch bản 4 — Endpoint Windows 10, Sysmon + Elastic Defend qua Elastic Agent*
+
 *[Chèn `evidence/s4-06-fleet-agent.png` — Hình 4.6-1: agent đã enroll, policy bật các kênh winlog]*
 
 Policy bật sáu kênh winlog: `sysmon_operational`, `powershell_operational`, `security`, `system`, `application`, `forwarded`.

@@ -1,0 +1,18 @@
+{
+  "name": "so-slides",
+  "version": "1.0.0",
+  "description": "Slide Scenario 1, 5, 6 (pptxgenjs)",
+  "main": "build.js",
+  "scripts": {
+    "build": "node build.js",
+    "pdf": "soffice --headless --convert-to pdf security-onion-s1-s5-s6.pptx --outdir ."
+  },
+  "dependencies": {
+    "pptxgenjs": "^4.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-icons": "^5.7.0",
+    "sharp": "^0.35.6"
+  },
+  "private": true
+}

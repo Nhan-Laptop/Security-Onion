@@ -28,7 +28,9 @@ Hydra 9.7 không dùng được với OpenSSH 4.7p1 vì hai bên không thoả t
 
 #### 4.4.2.2. Mô hình triển khai
 
-*[Chèn sơ đồ dạng khối hoặc ảnh `evidence/s2-02-soc-alerts.png` nếu cần minh hoạ luồng dữ liệu]*
+![Mô hình triển khai Kịch bản 2](../../../assets/architecture-s2-ssh.png)
+
+*Hình 4.4-0: Mô hình triển khai Kịch bản 2 — Security Onion thụ động trên VMnet2 (PROMISC)*
 
 Traffic đi từ Kali sang Metasploitable trên VMnet2; NIC `ens224` của sensor nhận toàn bộ frame trên mạng này nên Zeek và Suricata đọc được mà không cần SPAN/TAP.
 

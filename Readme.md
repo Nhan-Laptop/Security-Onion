@@ -95,6 +95,9 @@ Các sơ đồ trong Readme này vẽ bằng draw.io từ topology thật trong 
 |---|---|---|---|
 | Inline với container | Scenario 5 và 6 | [`assets/architecture-inline.drawio`](assets/architecture-inline.drawio) | [`assets/architecture-inline.png`](assets/architecture-inline.png) |
 | Out-of-band với `tc mirred` | Scenario 1 | [`assets/architecture-outofband.drawio`](assets/architecture-outofband.drawio) | [`assets/architecture-outofband.png`](assets/architecture-outofband.png) |
+| SSH Attack (VMnet2 PROMISC) | Scenario 2 | [`assets/architecture-s2-ssh.drawio`](assets/architecture-s2-ssh.drawio) | [`assets/architecture-s2-ssh.png`](assets/architecture-s2-ssh.png) |
+| Web Attack (VMnet2 PROMISC) | Scenario 3 | [`assets/architecture-s3-web.drawio`](assets/architecture-s3-web.drawio) | [`assets/architecture-s3-web.png`](assets/architecture-s3-web.png) |
+| Windows Endpoint (Sysmon + EDR) | Scenario 4 | [`assets/architecture-s4-endpoint.drawio`](assets/architecture-s4-endpoint.drawio) | [`assets/architecture-s4-endpoint.png`](assets/architecture-s4-endpoint.png) |
 | Tổng quan Security Onion | Mọi scenario | [`assets/architecture-overview.drawio`](assets/architecture-overview.drawio) | [`assets/architecture-overview.png`](assets/architecture-overview.png) |
 | Mạng doanh nghiệp tham chiếu (SPAN/TAP) | Lý thuyết | [`assets/architecture-enterprise.drawio`](assets/architecture-enterprise.drawio) | [`assets/architecture-enterprise.png`](assets/architecture-enterprise.png) |
 | Ánh xạ tap Scenario 1 | Phụ lục A | [`assets/architecture-s1-taps.drawio`](assets/architecture-s1-taps.drawio) | [`assets/architecture-s1-taps.png`](assets/architecture-s1-taps.png) |
@@ -208,6 +211,8 @@ ATT&CK: **T1046 — Network Service Scanning**. Chi tiết: [`src/scenarios/s1/r
 
 ### Scenario 2 — SSH Authentication Attack (out-of-band, VMware)
 
+![Scenario 2: mô hình triển khai](assets/architecture-s2-ssh.png)
+
 ```
 Kali 192.168.100.50 ── 6 lần thử mật khẩu SSH ──► Metasploitable 192.168.100.188:22
         │                                                  │
@@ -223,6 +228,8 @@ ATT&CK: **T1110.001 — Password Guessing**. Chi tiết, script và bằng chứ
 
 ### Scenario 3 — Web Attack Detection bằng signature (out-of-band, VMware)
 
+![Scenario 3: mô hình triển khai](assets/architecture-s3-web.png)
+
 ```
 Kali 192.168.100.50 ── 4 nhóm request dò quét ──► Apache 2.2.8 trên 192.168.100.188:80
         │                                                  │
@@ -237,6 +244,8 @@ Kết quả đã xác minh (29/11/2026): bốn nhóm request (path traversal, fi
 ATT&CK: **T1595.002 — Active Scanning** và **T1190 — Exploit Public-Facing Application**. Chi tiết: [src/scenarios/s3/readme.md](src/scenarios/s3/readme.md), bản nháp Word [doc-4.5.md](src/scenarios/s3/doc-4.5.md).
 
 ### Scenario 4 — Endpoint Windows: Sysmon + Elastic Defend (VMware)
+
+![Scenario 4: mô hình triển khai](assets/architecture-s4-endpoint.png)
 
 ```
 Windows 10 (DESKTOP-A0IFTCS, 192.168.182.130)
