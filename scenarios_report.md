@@ -324,19 +324,20 @@ Toàn bộ request đều vô hại với máy chủ (trả 400/404/200), **khô
 
 **Artifact:** `evidence/s3-suricata-alerts.json` (45 alert, lưu 25 bản ghi đầy đủ). Bản cũ `evidence/s3-zeek-http-markers.json` vẫn giữ để đối chiếu.
 
-## 7.4. Scenario 4 — Endpoint Windows (Sysmon + Elastic Defend) ⚠️ triển khai xong, telemetry đang chờ
+## 7.4. Scenario 4 — Endpoint Windows (Sysmon + Elastic Defend) ✅
 
-**Thay đổi so với bản trước:** không còn dùng Kali làm endpoint thay thế. Máy Windows thật (**DESKTOP-A0IFTCS**, 192.168.182.130) đã cài Elastic Agent 9.4.5 + Sysmon và enroll vào Fleet với policy `endpoints-initial`.
+**Thay đổi so với bản trước:** không còn dùng Kali làm endpoint thay thế. Máy Windows thật (**DESKTOP-A0IFTCS**, 192.168.182.130) chạy Elastic Agent 9.4.5 + **Sysmon 64-bit**, enroll vào Fleet với policy `endpoints-initial`.
 
-**Đã kiểm chứng (2026-11-29T07:55Z):**
+**Đã kiểm chứng:**
 
 | Hạng mục | Giá trị |
 |---|---|
 | Agent | DESKTOP-A0IFTCS · 192.168.182.130 · Elastic Agent 9.4.5 |
-| Policy | `endpoints-initial` |
-| Kênh winlog bật | `sysmon_operational`, `powershell_operational`, `security`, `system`, `application`, `forwarded` |
+| Policy | `endpoints-initial` (bật 6 kênh winlog, gồm `sysmon_operational`) |
 | Check-in | 2026-11-29T07:55:17Z (~30 giây/lần) |
-| Output của policy | `https://shyonion:9200` |
+| Sysmon Event ID 1 | UtcTime **2026-11-29 08:31:20.398**, user `DESKTOP-A0IFTCS\windows`, parent `powershell.exe`, SHA256 `B02EE54F…` (conhost) và `9785001B…` (powershell) |
+| Lệnh đã chạy | `powershell.exe -NoProfile -Command "Write-Output 'SO-LAB-POWERSHELL-MARKER-2026'"` |
+| Clip | `demo/scenario4_windows_sysmon_final.mp4` (1:10) — quay trực tiếp trên máy Windows |
 
 **Năm lỗi hạ tầng đã gặp:**
 
@@ -344,13 +345,13 @@ Toàn bộ request đều vô hại với máy chủ (trả 400/404/200), **khô
 |---|---|---|
 | 1 | Cổng 8220 bị chặn | `so-firewall includehost elastic_agent_endpoint 192.168.182.0/24 --apply` |
 | 2 | Cổng 9200 bị chặn | `so-firewall includehost eval 192.168.182.0/24 --apply` |
-| 3 | `lookup shyonion … no such host` / agent check-in xanh nhưng không gửi dữ liệu | Thêm `192.168.182.10 shyonion` vào hosts của endpoint |
-| 4 | `x509: certificate signed by unknown authority` | Nạp CA vào trust store (Linux `update-ca-certificates`, Windows `Import-Certificate … LocalMachine\Root`) — `--insecure` chỉ áp dụng lúc enroll |
+| 3 | `lookup shyonion … no such host` / check-in xanh nhưng không gửi dữ liệu | Thêm `192.168.182.10 shyonion` vào hosts của endpoint |
+| 4 | `x509: certificate signed by unknown authority` | Nạp CA vào trust store (Windows: `Import-Certificate … LocalMachine\Root`) — `--insecure` chỉ áp dụng lúc enroll |
 | 5 | Kênh Sysmon không có dữ liệu | `Restart-Service elastic-agent` sau khi cài Sysmon |
 
-**Trạng thái tại thời điểm chốt:** index `logs-windows.*` = **0 document**. Nguyên nhân là lỗi #3: policy đẩy dữ liệu tới hostname `shyonion` mà máy Windows chưa có bản ghi hosts; Fleet vẫn xanh vì check-in đi bằng IP. Sau khi thêm hosts entry + restart agent, telemetry sẽ về và mục này sẽ được bổ sung ảnh Sysmon **Event ID 1** (ATT&CK T1059.001) cùng ảnh Hunt `event.code:1 AND process.command_line:*SO-LAB*`.
+**Còn lại (1 bước):** output của policy vẫn trỏ `https://shyonion:9200` và máy Windows chưa phân giải được hostname này, nên index `logs-windows.*` còn **0 document** — tức phần *hunt trên SOC* chưa có dữ liệu để chụp. Sau khi thêm hosts entry + restart agent, bổ sung ảnh Hunt `event.code:1 AND process.command_line:*SO-LAB*`.
 
-**Artifact hiện có:** `evidence/s4-fleet-agent.json`, `s4-policy-inputs.json`, `s4-endpoint-datasets.json`, `s4-process-marker.json` (bản chạy trên Kali, giữ để đối chiếu cơ chế ghi command line giữa hai nền tảng).
+**Artifact:** `evidence/s4-windows-agent.json` (agent đã enroll), `s4-policy-inputs.json` (6 kênh winlog), `s4-process-marker.json` (bản Kali cũ, giữ để đối chiếu).
 
 ## 7.5. Scenario 5 — File Transfer + PCAP ✅
 
@@ -435,7 +436,7 @@ bằng slide), sau đó ghép title/outro. Mỗi video đi theo một mạch: **
 |---|---|---|
 | `demo/final/scenario2_ssh_alerts_final.mp4` | 1:53 | 6 lần dò mật khẩu → alert `ET SCAN Potential SSH Scan` (sid 2001219) → **UI SOC: Alerts + Hunt** → pcap chỉ có banner, 0 chuỗi mật khẩu |
 | `demo/final/scenario3_web_alerts_final.mp4` | 1:59 | 4 nhóm request scanner → alert ET thật → **UI SOC: Alerts + Hunt query** → pcap chứa payload JNDI |
-| `demo/scenario4_endpoint_detection_final.mp4` | 1:09 | marker + payload base64 → `endpoint.events.process` |
+| `demo/scenario4_windows_sysmon_final.mp4` | 1:10 | Windows thật: hostname/whoami → lệnh marker → **Sysmon Event ID 1** (UtcTime, user, parent, SHA256) → Fleet agent |
 | `demo/scenario5_file_transfer_final.mp4` | 1:20 | SHA256 khớp hai đầu → `zeek.http` + `zeek.file` |
 | `demo/scenario6_honeypot_final.mp4` | 1:13 | kết nối tới canary 2222/8081 → log OpenCanary `logtype 4000` → Zeek |
 
