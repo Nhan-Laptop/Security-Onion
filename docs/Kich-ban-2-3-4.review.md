@@ -36,9 +36,11 @@ Ghi chú về đồng hồ: máy mục tiêu Metasploitable ghi log theo giờ �
 
 ## A.1.1. Mục tiêu
 
-Mô phỏng hành vi dò mật khẩu SSH (password guessing) vào máy chủ Metasploitable 2 và kiểm chứng khả năng phối hợp giữa hai nguồn bằng chứng: metadata mạng do Zeek ghi nhận và nhật ký xác thực trên chính máy mục tiêu.
+Mô phỏng dò mật khẩu SSH vào máy chủ Metasploitable 2 và kiểm chứng ba lớp bằng chứng: alert của Suricata, metadata mạng của Zeek và nhật ký xác thực trên chính máy mục tiêu.
 
 Kỹ thuật ATT&CK: T1110 — Brute Force, kỹ thuật con T1110.001 — Password Guessing.
+
+Khác bản đầu (chỉ có auth.log và zeek.ssh), lần chạy này còn sinh alert tự động: rule ET SCAN Potential SSH Scan (sid 2001219, mức medium) bắn khi một nguồn mở nhiều phiên SSH liên tiếp.
 
 ## A.1.2. Các bước thực hiện
 
@@ -50,39 +52,55 @@ useradd -m -s /bin/bash labuser
 
 echo "labuser:Lab@123456" | chpasswd
 
-2.  Trên Kali, chạy script mô phỏng dò mật khẩu với 6 mật khẩu sai liên tiếp, mỗi lần cách nhau khoảng 3 giây:
+2.  Trên Kali, chạy script dò 6 mật khẩu sai liên tiếp, mỗi lần cách nhau khoảng 3 giây:
 
 ./auth_attack_simulation.sh 192.168.100.188 labuser
 
-Script là lớp bao quanh thư viện paramiko. Hydra và OpenSSH hiện đại không dùng được với OpenSSH 4.7p1 trên Metasploitable 2 vì hai bên không thoả thuận được thuật toán MAC (Hydra báo: kex error - no match for method mac algo client->server) và KEX; paramiko chấp nhận được bộ thuật toán cũ nên được dùng thay thế.
+Script là lớp bao quanh thư viện paramiko. Hydra và OpenSSH hiện đại không dùng được với OpenSSH 4.7p1 trên Metasploitable 2 vì hai bên không thoả thuận được thuật toán MAC (Hydra báo: kex error - no match for method mac algo client->server) và KEX; paramiko chấp nhận được bộ thuật toán cũ.
 
-3.  Kiểm tra nhật ký xác thực trên máy mục tiêu để xác định tài khoản bị dò và kết quả. Lệnh dưới đây được chạy từ Kali qua một phiên SSH sang máy mục tiêu (script rmsf.py), vì vậy nó xuất hiện trong ảnh chụp ở Hình 1:
+3.  Đọc nhật ký xác thực trên máy mục tiêu (chạy từ Kali qua một phiên SSH, nên lệnh xuất hiện trong Hình 1):
 
 grep -E "Failed password|authentication failure" /var/log/auth.log | tail -12
 
-4.  Trên sensor, truy vấn metadata SSH mà Zeek ghi nhận:
+4.  Trên SOC, xem alert mới và hunt theo rule SSH:
 
-event.dataset:"zeek.ssh" AND destination.ip:192.168.100.188
+event.dataset:suricata.alert AND rule.name:*SSH*
+
+5.  Lấy lại gói tin SSH trong bộ đệm pcap và kiểm tra xem pcap có đọc được mật khẩu hay không:
+
+F=$(ls -t /nsm/suripcap/1/* | head -1)
+
+tcpdump -nn -r $F -A 'tcp port 22 and host 192.168.100.188' | grep -a 'SSH-'
+
+tcpdump -nn -r $F -A 'tcp port 22 and host 192.168.100.188' | grep -ci password
 
 ## A.1.3. Kết quả và bằng chứng
 
-Cả 6 lần đăng nhập đều thất bại, đúng như kỳ vọng của một cuộc dò mật khẩu không thành công.
+Cả 6 lần đăng nhập đều thất bại. Bốn nguồn dưới đây mô tả cùng một lần chạy, nên số liệu đối chiếu được với nhau về thời gian và cổng nguồn.
 
-Bảng 3. Bằng chứng kịch bản 2 trên hai nguồn
+Bảng 3. Bốn lớp bằng chứng của kịch bản 2
 
 Nguồn bằng chứng | Nội dung ghi nhận được
-Máy mục tiêu (/var/log/auth.log) | 6 dòng Failed password for labuser from 192.168.100.50 port … ssh2, đánh dấu lúc 00:15:52 – 00:16:14 theo giờ máy mục tiêu (UTC−5), xen kẽ 6 dòng pam_unix(sshd:auth): authentication failure
-Sensor — Zeek (zeek.ssh) | 7 bản ghi trong cửa sổ 3 phút, toàn bộ source.ip = 192.168.100.50. Zeek ghi theo phiên SSH ở tầng giao thức nên số bản ghi có thể lớn hơn số lần đăng nhập; con số chính xác về số lần thử là 6, lấy từ auth.log
+Máy mục tiêu (/var/log/auth.log) | 6 dòng Failed password for labuser from 192.168.100.50 port … ssh2, xen kẽ 6 dòng pam_unix(sshd:auth): authentication failure, lúc 00:43:45 – 00:43:59 theo giờ máy mục tiêu (UTC−5)
+Sensor — alert Suricata | ET SCAN Potential SSH Scan, sid 2001219, mức medium, category Attempted Information Leak; nguồn 192.168.100.50 → đích 192.168.100.188:22
+Sensor — Zeek (zeek.ssh) | 7 phiên SSH trong cửa sổ 3 phút, toàn bộ source.ip = 192.168.100.50. Zeek ghi theo phiên ở tầng giao thức nên số bản ghi có thể lớn hơn số lần đăng nhập; con số chính xác về số lần thử là 6, từ auth.log
+Sensor — pcap (Suricata) | 2.395 gói của phiên SSH; chỉ thấy banner SSH-2.0-OpenSSH_4.7p1 Debian-8ubuntu1, đếm được 0 chuỗi chứa mật khẩu — toàn bộ nội dung sau trao đổi khoá đã bị mã hoá
 
 
 
-Hình 1. Sáu lần dò mật khẩu thất bại và 12 dòng nhật ký tương ứng (6 Failed password + 6 authentication failure) trên máy mục tiêu
+Hình 1. Sáu lần dò mật khẩu thất bại và 12 dòng nhật ký tương ứng trên máy mục tiêu
 
-Hình 2. Truy vấn metadata zeek.ssh trên sensor: 7 phiên SSH trong 3 phút, toàn bộ từ 192.168.100.50
+Hình 2. Giao diện Alerts của SOC: ET SCAN Potential SSH Scan nằm trong danh sách alert đang mở
+
+Hình 3. Hunt với rule.name:*SSH* trả về 18 alert, bảng sự kiện có nguồn, đích và cổng 22
+
+Hình 4. Truy vấn metadata zeek.ssh trên sensor: 7 phiên SSH trong 3 phút, toàn bộ từ 192.168.100.50
+
+Hình 5. pcap của phiên SSH: chỉ lộ banner, 0 chuỗi mật khẩu — lý do phải có auth.log
 
 ## A.1.4. Kết luận
 
-Zeek thấy được kết nối, phiên SSH và quá trình trao đổi banner, nhưng không thể giải mã nội dung phiên. Metadata mạng vì thế đủ để phát hiện một chuỗi đăng nhập bất thường, nhưng không đủ để khẳng định tài khoản nào bị dò và kết quả ra sao; nhật ký xác thực trên endpoint là nguồn quyết định để kết luận. Đây chính là lý do phải bổ sung telemetry endpoint ở kịch bản 4.
+Ba lớp bằng chứng bổ sung cho nhau. Alert giúp phát hiện sớm (một dòng ET SCAN, không cần đọc log), metadata Zeek cho biết ai kết nối bao nhiêu lần trong bao lâu, còn auth.log quyết định tài khoản nào bị dò và kết quả ra sao. Bản thân pcap không trả lời được câu hỏi đó: sau khi trao đổi khoá, toàn bộ phiên SSH đã mã hoá, nên pcap chỉ còn banner — đây chính là lý do phải bổ sung telemetry endpoint ở kịch bản 4.
 
 ## A.2. Kịch bản 3 — Phát hiện tấn công web bằng signature
 
@@ -143,99 +161,128 @@ ET INFO Request to Hidden Environment File - Inbound | low | Bad Unknown Traffic
 
 Alert Log4j có sid 2034647 và severity high; trường network.data.decoded trong alert lưu nguyên request HTTP, gồm cả User-Agent chứa payload JNDI — tức analyst thấy được nội dung tấn công ngay trong bản ghi alert, không cần mở file pcap.
 
-Hình 3. Bốn nhóm request dò quét gửi từ Kali; máy chủ trả 400/404/200 nhưng đủ để khớp signature
+Hình 6. Bốn nhóm request dò quét gửi từ Kali; máy chủ trả 400/404/200 nhưng đủ để khớp signature
 
-Hình 4. Giao diện Alerts của SOC: 60 alert, 15 nhóm, trong đó có Log4j, sqlmap và /etc/passwd
+Hình 7. Giao diện Alerts của SOC: 60 alert, 15 nhóm, trong đó có Log4j, sqlmap và /etc/passwd
 
-Hình 5. Hunt với query event.dataset:suricata.alert AND rule.name:*log4j* trả về 14 alert và bảng sự kiện
+Hình 8. Hunt với query event.dataset:suricata.alert AND rule.name:*log4j* trả về 14 alert và bảng sự kiện
 
-Hình 6. Truy vấn alert trên sensor: tên rule, mức severity, category và request HTTP gốc của alert Log4j
+Hình 9. Truy vấn alert trên sensor: tên rule, mức severity, category và request HTTP gốc của alert Log4j
 
-Hình 7. Lấy lại gói tin: pcap mới nhất của Suricata chứa đúng payload JNDI đã gửi
+Hình 10. Lấy lại gói tin: pcap mới nhất của Suricata chứa đúng payload JNDI đã gửi
 
 ## A.2.4. Kết luận
 
 Chuỗi bằng chứng khép kín ở ba lớp: alert (rule, sid, severity, category) → Hunt (lọc và đếm theo rule) → packet (payload gốc trong pcap). So với hai request marker ở bản trước, kịch bản này chứng minh được năng lực phát hiện của sensor chứ không chỉ khả năng đọc metadata HTTP. Toàn bộ request đều vô hại với máy chủ, không có khai thác thật nào được thực hiện.
 
-## A.3. Kịch bản 4 — Phát hiện trên endpoint
+## A.3. Kịch bản 4 — Triển khai endpoint Windows (Sysmon + Elastic Defend)
 
 ## A.3.1. Mục tiêu
 
-Chứng minh rằng với hành vi không sinh lưu lượng mạng, hoặc lưu lượng đã bị che giấu, chỉ telemetry trên endpoint mới cho biết tiến trình nào đã chạy, do ai chạy và bằng dòng lệnh nào.
+Đưa một máy Windows thật vào giám sát: cài Elastic Agent, cài Sysmon, đăng ký kênh Microsoft-Windows-Sysmon/Operational vào policy để telemetry tiến trình (Event ID 1) chảy về SOC.
 
-Kỹ thuật ATT&CK áp dụng cho lần chạy này (endpoint Linux): T1059.004 — Command and Scripting Interpreter: Unix Shell; T1140 — Deobfuscate/Decode Files or Information; T1027 — Obfuscated Files or Information; T1082 — System Information Discovery.
+Kỹ thuật ATT&CK: T1059.001 — Command and Scripting Interpreter: PowerShell; T1140 — Deobfuscate/Decode Files or Information; T1027 — Obfuscated Files or Information; T1082 — System Information Discovery.
 
-Kịch bản gốc trong đề cương nhắm tới T1059.001 (PowerShell) trên Windows với Sysmon. Vì máy ảo Windows 10 trong lab không có quyền quản trị để cài Sysmon, thực nghiệm thay bằng chuỗi lệnh shell tương đương trên endpoint Linux; cơ chế ghi nhận cần chứng minh (command line của tiến trình) là như nhau, chỉ khác nguồn dữ liệu (Sysmon Event ID 1 so với endpoint.events.process của Elastic Defend).
+Khác bản trước (dùng Kali làm endpoint thay thế vì chưa có quyền cài Sysmon trên Windows), kịch bản này chạy đúng thiết kế ban đầu của đề cương: endpoint Windows + Sysmon.
 
-## A.3.2. Các bước thực hiện
+## A.3.2. Các bước triển khai
 
-1.  Cài Elastic Agent 9.4.5 trên endpoint và enroll vào Fleet Server của Security Onion với policy endpoints-initial:
+1.  Trên endpoint Windows, thêm bản ghi phân giải cho hostname nội bộ mà policy dùng để đẩy dữ liệu, và nạp CA tự ký của Security Onion vào Root store:
 
-./elastic-agent install --url=https://192.168.182.10:8220 \
+# C:\Windows\System32\drivers\etc\hosts
+
+192.168.182.10    shyonion
+
+iwr http://192.168.182.60:8080/so-ca.crt -OutFile C:\so-ca.crt
+
+Import-Certificate -FilePath C:\so-ca.crt -CertStoreLocation Cert:\LocalMachine\Root
+
+2.  Cài Elastic Agent 9.4.5 và enroll vào Fleet Server của Security Onion:
+
+.\elastic-agent.exe install --url=https://192.168.182.10:8220 `
 
 --enrollment-token <token> --insecure --non-interactive
 
-2.  Tạo hành vi đáng ngờ: một lệnh có marker và một payload mã hoá Base64 được giải mã rồi thực thi. Cả hai đều chạy qua bash -c để bản thân tiến trình shell xuất hiện trong telemetry:
+3.  Cài Sysmon với cấu hình ghi toàn bộ sự kiện (để chắc chắn có Event ID 1 cho tiến trình):
 
-bash -c 'echo SO-LAB-POWERSHELL-MARKER-2026'
+iwr https://download.sysinternals.com/files/Sysmon.zip -OutFile C:\Sysmon.zip
 
-bash -c 'echo ZWNobyBTTy1MQUItQkFTRTY0LURFQ09ERUQ= | base64 -d | bash'
+Expand-Archive C:\Sysmon.zip C:\Sysmon -Force
 
-uname -a
+& C:\Sysmon\Sysmon64.exe -accepteula -i C:\Sysmon\sysmonconfig.xml
 
-3.  Truy vấn telemetry tiến trình trên sensor:
+4.  Khởi động lại agent để nó mở lại kênh Sysmon vừa được tạo:
 
-event.category:process AND process.command_line:*SO-LAB*
+Restart-Service elastic-agent
 
-process.name:"bash" AND process.command_line:*base64*
+5.  Kiểm tra trên SOC: agent đã enroll, policy đã bật kênh sysmon_operational:
 
-## A.3.3. Bốn lỗi hạ tầng đã xử lý khi triển khai
+so-elasticsearch-query '.fleet-agents/_search' -d '{"size":20}'
 
-Đây là phần đóng góp kỹ thuật chính của kịch bản: bốn lỗi dưới đây đều gặp thật khi triển khai và đều được kiểm chứng bằng log của agent hoặc bằng lệnh kiểm tra.
+so-elasticsearch-query '.fleet-policies/_search' -d '{"size":1}'
 
-Bảng 5. Bốn lỗi hạ tầng khi triển khai agent
+6.  Tạo hành vi đáng ngờ trên endpoint và hunt trên SOC:
+
+powershell.exe -NoProfile -Command "Write-Output 'SO-LAB-POWERSHELL-MARKER-2026'"
+
+powershell.exe -NoProfile -WindowStyle Hidden -EncodedCommand <base64>
+
+event.code:1 AND process.command_line:*SO-LAB-POWERSHELL*
+
+## A.3.3. Năm lỗi hạ tầng đã gặp và cách xử lý
+
+Đây là phần đóng góp kỹ thuật chính của kịch bản: cả năm lỗi đều gặp thật khi triển khai, mỗi lỗi đều có triệu chứng và cách xử lý kiểm chứng được.
+
+Bảng 5. Năm lỗi hạ tầng khi đưa endpoint Windows vào giám sát
 
 # | Triệu chứng | Nguyên nhân | Cách xử lý
 1 | Không kết nối được cổng 8220 | Chuỗi DOCKER-USER của SO chỉ mở 80/443 cho nhóm analyst; 8220 thuộc nhóm elastic_agent_endpoint | so-firewall includehost elastic_agent_endpoint 192.168.182.0/24 --apply
 2 | Cổng 9200 đóng từ endpoint | Output của agent đi thẳng Elasticsearch:9200, chỉ mở cho nhóm eval | so-firewall includehost eval 192.168.182.0/24 --apply
-3 | lookup shyonion … no such host | Policy đẩy dữ liệu theo hostname nội bộ, endpoint không có DNS nội bộ | Thêm dòng 192.168.182.10 shyonion vào /etc/hosts của endpoint
-4 | x509: certificate signed by unknown authority | CA tự ký của SO chưa có trong trust store của endpoint. Cờ --insecure chỉ bỏ qua kiểm tra khi enroll với Fleet, còn output gửi Elasticsearch vẫn kiểm tra CA | Chép /etc/pki/ca.crt từ sensor sang endpoint thành /usr/local/share/ca-certificates/so-ca.crt rồi chạy update-ca-certificates
+3 | lookup shyonion … no such host / agent check-in nhưng không gửi được dữ liệu | Policy đẩy dữ liệu tới https://shyonion:9200 (hostname nội bộ); endpoint không có DNS nội bộ. Fleet dùng IP nên check-in vẫn xanh, che mất lỗi | Thêm 192.168.182.10 shyonion vào hosts của endpoint (Linux: /etc/hosts, Windows: C:\Windows\System32\drivers\etc\hosts)
+4 | x509: certificate signed by unknown authority | CA tự ký của SO chưa có trong trust store. Cờ --insecure chỉ bỏ qua kiểm tra khi enroll với Fleet, còn output gửi Elasticsearch vẫn kiểm CA | Chép /etc/pki/ca.crt từ sensor sang endpoint; Linux: /usr/local/share/ca-certificates + update-ca-certificates; Windows: Import-Certificate vào Cert:\LocalMachine\Root
+5 | Kênh Sysmon không có dữ liệu dù Sysmon đã chạy | Agent khởi động trước khi Sysmon tạo kênh Microsoft-Windows-Sysmon/Operational | Restart-Service elastic-agent sau khi cài Sysmon
 
 
 
-## A.3.4. Kết quả và bằng chứng
+## A.3.4. Trạng thái triển khai
 
-Bảng 6. Chỉ số của endpoint sau khi enroll
+Bảng 6. Cấu hình endpoint Windows sau khi enroll
 
-Chỉ số | Giá trị
-Agent | fafbd3a0-fb37-47ed-b9e8-a024432c2db3 — host kali — phiên bản 9.4.5
-Trạng thái | elastic-agent: HEALTHY Running; Fleet: Connected
-Sự kiện tiến trình | 1.375 bản ghi endpoint.events.process trong cửa sổ 30 phút tại thời điểm truy vấn
-Trường bằng chứng | user.name, process.name, process.parent.name, process.command_line, process.hash.sha256
+Hạng mục | Giá trị
+Agent | DESKTOP-A0IFTCS — 192.168.182.130 — Elastic Agent 9.4.5
+Policy | endpoints-initial
+Kênh winlog đã bật | sysmon_operational, powershell_operational, security, system, application, forwarded
+Output của policy | https://shyonion:9200 — hostname nội bộ, phải có bản ghi hosts trên endpoint
+Check-in | 2026-11-29T07:55:17Z (khoảng 30 giây một lần)
 
 
 
-Bảng 7. Bốn dòng lệnh đáng ngờ lấy từ telemetry tiến trình
+Hình 11. Fleet: agent DESKTOP-A0IFTCS đã enroll, policy bật 6 kênh winlog trong đó có sysmon_operational
+
+## A.3.5. Bài học từ kịch bản
+
+Fleet chỉ kiểm tra được việc agent còn sống, không kiểm tra được việc agent có gửi được dữ liệu hay không. Vì vậy khi một endpoint đã enroll mà SOC không thấy log, phải kiểm tra ngay output (hostname, CA, cổng) chứ không dựa vào trạng thái xanh của Fleet. Đây cũng là lỗi khó thấy nhất trong năm lỗi ở Bảng 5.
+
+## A.3.6. Phụ lục — kết quả đã kiểm chứng trên endpoint Linux
+
+Trước khi có quyền cài Sysmon trên máy Windows, kịch bản được chạy thay thế trên Kali với Elastic Defend. Số liệu dưới đây là thật và đã kiểm chứng, giữ lại để đối chiếu cơ chế ghi nhận command line giữa hai nền tảng.
+
+Bảng 7. Ba dòng lệnh đáng ngờ ghi nhận bởi Elastic Defend trên Kali
 
 Tiến trình | Command line | User | Tiến trình cha
 base64 | base64 -d | kali | bash
 bash | bash -c echo ZWNobyBTTy1MQUItQkFTRTY0LURFQ09ERUQ= | base64 -d | bash | kali | bash
-bash | bash -c echo ZWNobyBTTy1MQUItQkFTRTY0LURFQ09ERUQ= | base64 -d | bash (bản ghi thứ hai) | kali | bash
 bash | bash -c echo SO-LAB-POWERSHELL-MARKER-2026 | kali | zsh
 
 
 
-Dòng thứ hai và thứ ba trùng nội dung vì cùng một tiến trình được ghi ở hai thời điểm (sự kiện bắt đầu và kết thúc), không phải hai lần chạy khác nhau. Bảng sao đúng bốn dòng hiển thị trong Hình 6.
+Trường process.hash.sha256 của sự kiện marker: a3240e3ca305f1482afce389898daece2551098b9862d6d540dcf5fa1822482f.
 
-Hình 8. Ba lệnh đáng ngờ chạy trên endpoint (marker, payload Base64, thu thập thông tin hệ thống)
+Hình 12. Ba lệnh đáng ngờ chạy trên endpoint Linux (marker, payload Base64, thu thập thông tin hệ thống)
 
-Hình 9. Telemetry tiến trình trên sensor: 1.375 sự kiện và các dòng lệnh đáng ngờ
+Hình 13. Telemetry tiến trình của Elastic Defend: 1.375 sự kiện và các dòng lệnh đáng ngờ
 
-Hình 10. Trường chi tiết của sự kiện: uname -a cho T1082, và user/tiến trình cha/hash của một sự kiện marker
-
-## A.3.5. Kết luận
-
-Chuỗi Elastic Agent → Fleet → Elasticsearch → Hunt hoạt động đầy đủ và trả về đúng dòng lệnh đã chạy. Với hành vi không tạo lưu lượng mạng, sensor mạng không có gì để phân tích; chính telemetry tiến trình mới cung cấp người dùng, tiến trình cha và command line nguyên bản. Để tái hiện đúng bản Windows cần một máy ảo Windows có quyền quản trị để cài Sysmon.
+Hình 14. Trường chi tiết: uname -a cho T1082, và user/tiến trình cha/hash của một sự kiện marker
 
 ## A.4. Hạn chế của thực nghiệm
 

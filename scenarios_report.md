@@ -324,44 +324,33 @@ Toàn bộ request đều vô hại với máy chủ (trả 400/404/200), **khô
 
 **Artifact:** `evidence/s3-suricata-alerts.json` (45 alert, lưu 25 bản ghi đầy đủ). Bản cũ `evidence/s3-zeek-http-markers.json` vẫn giữ để đối chiếu.
 
-## 7.4. Scenario 4 — Endpoint Detection (T1059.001 / T1082) ✅
+## 7.4. Scenario 4 — Endpoint Windows (Sysmon + Elastic Defend) ⚠️ triển khai xong, telemetry đang chờ
 
-**Kết quả:** Elastic Agent đã cài trên endpoint, **enroll vào Fleet thành công** và **telemetry process chảy về SOC** — chuỗi "Agent → Fleet → Elasticsearch → Hunt" đã thông suốt và có bằng chứng.
+**Thay đổi so với bản trước:** không còn dùng Kali làm endpoint thay thế. Máy Windows thật (**DESKTOP-A0IFTCS**, 192.168.182.130) đã cài Elastic Agent 9.4.5 + Sysmon và enroll vào Fleet với policy `endpoints-initial`.
 
-| Thành phần | Giá trị |
+**Đã kiểm chứng (2026-11-29T07:55Z):**
+
+| Hạng mục | Giá trị |
 |---|---|
-| Agent ID | `fafbd3a0-fb37-47ed-b9e8-a024432c2db3` |
-| Host | `kali` (Kali GNU/Linux 2026.2, kernel 6.19.14) |
-| Agent version | 9.4.5 (stack 9.4.5) |
-| Agent policy | `endpoints-initial` |
-| Trạng thái | `elastic-agent: HEALTHY Running`, `fleet: Connected` |
-| Dữ liệu | 8.237 `endpoint.events.process` + `endpoint.events.file/network` trong 60 phút |
+| Agent | DESKTOP-A0IFTCS · 192.168.182.130 · Elastic Agent 9.4.5 |
+| Policy | `endpoints-initial` |
+| Kênh winlog bật | `sysmon_operational`, `powershell_operational`, `security`, `system`, `application`, `forwarded` |
+| Check-in | 2026-11-29T07:55:17Z (~30 giây/lần) |
+| Output của policy | `https://shyonion:9200` |
 
-**Bốn lỗi thật phải sửa mới chạy được** (mỗi lỗi đều đã kiểm chứng, không phải suy đoán):
+**Năm lỗi hạ tầng đã gặp:**
 
-| # | Triệu chứng | Nguyên nhân | Cách sửa |
-|---|---|---|---|
-| 1 | `curl https://<SO>:8220` → `http=000` | `DOCKER-USER` của SO chỉ mở 80/443 cho hostgroup `analyst`; 8220 thuộc hostgroup **`elastic_agent_endpoint`** (role `eval`) | `sudo so-firewall includehost elastic_agent_endpoint 192.168.182.0/24 --apply` |
-| 2 | Port 9200 đóng từ endpoint | Output của agent đi thẳng **Elasticsearch:9200**, port này chỉ mở cho hostgroup `eval` | `sudo so-firewall includehost eval 192.168.182.0/24 --apply` |
-| 3 | `lookup shyonion on 8.8.8.8:53: no such host` | Policy đẩy output theo **hostname** `shyonion`, endpoint không có DNS nội bộ | thêm `192.168.182.10 shyonion` vào `/etc/hosts` của endpoint |
-| 4 | `x509: certificate signed by unknown authority` | CA tự ký của SO không có trong trust store của endpoint | chép `/etc/pki/ca.crt` của SO vào `/usr/local/share/ca-certificates/` rồi `update-ca-certificates` |
+| # | Triệu chứng | Cách xử lý |
+|---|---|---|
+| 1 | Cổng 8220 bị chặn | `so-firewall includehost elastic_agent_endpoint 192.168.182.0/24 --apply` |
+| 2 | Cổng 9200 bị chặn | `so-firewall includehost eval 192.168.182.0/24 --apply` |
+| 3 | `lookup shyonion … no such host` / agent check-in xanh nhưng không gửi dữ liệu | Thêm `192.168.182.10 shyonion` vào hosts của endpoint |
+| 4 | `x509: certificate signed by unknown authority` | Nạp CA vào trust store (Linux `update-ca-certificates`, Windows `Import-Certificate … LocalMachine\Root`) — `--insecure` chỉ áp dụng lúc enroll |
+| 5 | Kênh Sysmon không có dữ liệu | `Restart-Service elastic-agent` sau khi cài Sysmon |
 
-**Bằng chứng Hunt (process telemetry):**
+**Trạng thái tại thời điểm chốt:** index `logs-windows.*` = **0 document**. Nguyên nhân là lỗi #3: policy đẩy dữ liệu tới hostname `shyonion` mà máy Windows chưa có bản ghi hosts; Fleet vẫn xanh vì check-in đi bằng IP. Sau khi thêm hosts entry + restart agent, telemetry sẽ về và mục này sẽ được bổ sung ảnh Sysmon **Event ID 1** (ATT&CK T1059.001) cùng ảnh Hunt `event.code:1 AND process.command_line:*SO-LAB*`.
 
-| Thời điểm (UTC) | process.name | process.command_line | parent |
-|---|---|---|---|
-| 01:09:16.32 | `bash` | `bash -c echo SO-LAB-POWERSHELL-MARKER-2026` | bash |
-| 01:09:16.37 | `base64` | `base64` | bash |
-| 01:09:16.38 | `bash` | `bash -c echo ZWNobyBTTy1MQUItQkFTRTY0LURFQ09ERUQ= | base64 -d | bash` | bash |
-| 01:18:11.22 | `bash` | `bash -c echo SO-LAB-POWERSHELL-MARKER-2026` | bash |
-
-Cùng bản ghi còn có `user.name`, `host.name`, `process.hash.sha256` — analyst có đủ **user, tiến trình cha, hash, command line nguyên bản**, đúng thứ mà Zeek/Suricata không thể thấy khi traffic đã mã hoá.
-
-**Sai khác so với scenario gốc (Windows + Sysmon):** dùng endpoint **Linux** thay vì Windows vì VM `Windows 10 x64` trong máy không có mật khẩu/quyền admin để cài Sysmon. Luận điểm kiến trúc giữ nguyên: chỉ host telemetry mới cho biết *tiến trình nào* sinh ra kết nối; khác biệt chỉ ở nguồn dữ liệu (Sysmon Event ID 1 ↔ `endpoint.events.process` của Elastic Defend). Muốn đúng bản Windows: cài Sysmon + agent trên một Windows VM có quyền admin.
-
-**Lưu ý kỹ thuật:** trong `.fleet-policies`, input `endpoint` có mảng `streams` rỗng, nhưng **không** có nghĩa Defend tắt — Defend dùng policy revision riêng (`elastic-defend-endpoints` rev 1) và vẫn bắt sự kiện bình thường. Đừng kết luận từ trường `streams`.
-
-**Artifact:** `evidence/s4-fleet-agent.json`, `s4-process-marker.json`, `s4-process-sample.json`, `s4-endpoint-datasets.json`, `s4-policy-inputs.json`.
+**Artifact hiện có:** `evidence/s4-fleet-agent.json`, `s4-policy-inputs.json`, `s4-endpoint-datasets.json`, `s4-process-marker.json` (bản chạy trên Kali, giữ để đối chiếu cơ chế ghi command line giữa hai nền tảng).
 
 ## 7.5. Scenario 5 — File Transfer + PCAP ✅
 
