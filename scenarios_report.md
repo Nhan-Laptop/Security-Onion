@@ -270,20 +270,23 @@ sudo nmap -sS -Pn -p 1-1000 -T3 --reason 192.168.100.188 -oN s1-scan.txt -oG s1-
 
 ## 7.2. Scenario 2 — SSH Authentication Attack (T1110.001) ✅
 
-**Thực hiện:** dùng chính script của đồ án `src/scenarios/s2/auth_attack_simulation.sh 192.168.100.188 labuser` trên Kali. Hydra 9.7 **không dùng được** (OpenSSH 4.7p1 chỉ offer `hmac-md5/hmac-sha1`, client chỉ có `hmac-sha2-*` → `kex error: no match for method mac`). Script có fallback **paramiko** nên vẫn chạy được 6 lần thử.
+**Thực hiện:** dùng script của đồ án `src/scenarios/s2/auth_attack_simulation.sh 192.168.100.188 labuser` trên Kali. Hydra 9.7 **không dùng được** (OpenSSH 4.7p1 chỉ offer `hmac-md5/hmac-sha1`, client chỉ có `hmac-sha2-*` → `kex error: no match for method mac`). Script có fallback **paramiko** nên vẫn chạy được 6 lần thử.
 
 **Kết quả:** 6/6 thất bại (123456, password, admin123, toor2024, letmein, wrongpass1).
 
-**Bằng chứng 2 phía:**
+**Bốn lớp bằng chứng (cùng một lần chạy, 00:43:45 – 00:43:59 giờ target):**
 
-| Nguồn | Bằng chứng |
+| Lớp | Bằng chứng |
 |---|---|
-| Mạng (Zeek) | `zeek.ssh`: 22 bản ghi, toàn bộ `source.ip = 192.168.100.50`, `destination.ip = 192.168.100.188`; `zeek.conn` tới cổng 22 tăng tương ứng |
-| Host (target) | `/var/log/auth.log`: **6 dòng** `Failed password for labuser from 192.168.100.50 port ... ssh2` (02:49:36 → 02:49:47) kèm `pam_unix(sshd:auth): authentication failure` |
+| Alert (Suricata) | `ET SCAN Potential SSH Scan`, **sid 2001219**, medium, category Attempted Information Leak; nguồn 192.168.100.50 → 192.168.100.188:22 |
+| UI SOC | Alerts: rule nằm trong danh sách đang mở; Hunt `event.dataset:suricata.alert AND rule.name:*SSH*` → **18 alert** |
+| Metadata (Zeek) | `zeek.ssh`: **7 phiên trong 3 phút**, toàn bộ `source.ip = 192.168.100.50` |
+| Host (target) | `/var/log/auth.log`: **6 dòng** `Failed password for labuser … ssh2` xen kẽ 6 dòng `pam_unix(sshd:auth): authentication failure` |
+| Packet (pcap) | **2.395 gói** SSH trong `/nsm/suripcap`; chỉ thấy banner `SSH-2.0-OpenSSH_4.7p1 Debian-8ubuntu1`, **0 chuỗi chứa mật khẩu** |
 
-**Điểm nhấn giữ nguyên giá trị:** Zeek chỉ thấy kết nối + banner, **không giải mã được payload**; muốn biết username bị dò và kết quả đăng nhập phải có auth.log của endpoint — đúng luận điểm §2.4.
+**Điểm nhấn:** pcap chứng minh bằng phản chứng rằng SSH đã mã hoá — không đọc được mật khẩu, không biết đăng nhập thành công hay thất bại. Alert cho biết *có* brute force, Zeek cho biết *quy mô*, chỉ auth.log trả lời *tài khoản nào và kết quả ra sao*. Đây chính là lý do phải bổ sung telemetry endpoint ở kịch bản 4.
 
-**Artifact:** `evidence/scenario2-auth-attack.log`, `s2-zeek-ssh.json`, `s2-msf-authlog-failed.txt`.
+**Artifact:** `evidence/scenario2-auth-attack.log`, `s2-zeek-ssh.json`, `s2-msft-authlog-failed.txt`, `s2-suricata-alerts.json`.
 
 ## 7.3. Scenario 3 — Phát hiện tấn công web bằng signature (nâng cấp) ✅
 
@@ -441,7 +444,7 @@ bằng slide), sau đó ghép title/outro. Mỗi video đi theo một mạch: **
 
 | Video | Thời lượng | Kịch bản |
 |---|---|---|
-| `demo/scenario2_ssh_bruteforce_final.mp4` | 1:36 | 6 lần dò mật khẩu SSH → `Failed password` trong auth.log → `zeek.ssh` |
+| `demo/final/scenario2_ssh_alerts_final.mp4` | 1:53 | 6 lần dò mật khẩu → alert `ET SCAN Potential SSH Scan` (sid 2001219) → **UI SOC: Alerts + Hunt** → pcap chỉ có banner, 0 chuỗi mật khẩu |
 | `demo/final/scenario3_web_alerts_final.mp4` | 1:59 | 4 nhóm request scanner → alert ET thật → **UI SOC: Alerts + Hunt query** → pcap chứa payload JNDI |
 | `demo/scenario4_endpoint_detection_final.mp4` | 1:09 | marker + payload base64 → `endpoint.events.process` |
 | `demo/scenario5_file_transfer_final.mp4` | 1:20 | SHA256 khớp hai đầu → `zeek.http` + `zeek.file` |

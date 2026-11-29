@@ -5,7 +5,7 @@ sau đó cắt ghép title/outro. Mỗi video đi theo một mạch: **hành vi 
 
 | Video | Thời lượng | Nội dung |
 |---|---|---|
-| `scenario2_ssh_bruteforce_final.mp4` | 1:36 | 6 lần dò mật khẩu SSH, `Failed password` trong auth.log của target, rồi `zeek.ssh` trên sensor |
+| `scenario2_ssh_alerts_final.mp4` | 1:53 | 6 lần dò mật khẩu SSH → `Failed password` trong auth.log → alert `ET SCAN Potential SSH Scan` → **giao diện SOC: Alerts + Hunt** → pcap chỉ thấy banner (0 chuỗi mật khẩu) |
 | `scenario3_web_alerts_final.mp4` | 1:59 | 4 nhóm request scanner (path traversal, `.env`, sqlmap, Log4j JNDI) → alert ET thật → **giao diện SOC: Alerts + Hunt** → pcap chứa payload |
 | `scenario4_endpoint_detection_final.mp4` | 1:09 | marker + payload base64 trên endpoint, rồi `endpoint.events.process` (user, cmdline) |
 | `scenario5_file_transfer_final.mp4` | 1:20 | SHA256 khớp hai đầu, rồi `zeek.http` + `zeek.file` |
@@ -13,7 +13,7 @@ sau đó cắt ghép title/outro. Mỗi video đi theo một mạch: **hành vi 
 
 Bản thô (không title) và frame nằm ở `D:\securityonion\demo\`.
 
-Riêng kịch bản 3 có thêm đoạn quay **giao diện SOC** (`ui_s3.mp4`, thu qua Chrome DevTools Protocol),
+Kịch bản 2 và 3 có thêm đoạn quay **giao diện SOC** (`ui_s3.mp4`, thu qua Chrome DevTools Protocol),
 ghép vào giữa clip console: công cụ `htools/cdp_demo.py` (Windows Python + Chrome headless, cookie Kratos
 nạp sẵn) điều khiển `Alerts` → `Hunt` và ghi screencast.
 
