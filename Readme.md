@@ -127,6 +127,8 @@ Các PNG được xuất kèm XML nhúng, nên có thể mở thẳng trong [dra
 | Mạng quản lý | `default` `192.168.122.0/24`, NIC `vnet0`/`enp1s0` | `virbr0` `192.168.122.0/24`, `enp1s0` `192.168.122.10` | Như S5; `sshhost` có thêm `eth2` `192.168.122.30` cho Elastic Agent → Fleet `:8220` / Logstash `:5055` |
 | Nếu sensor tắt | Mạng lab vẫn chạy, chỉ mất quan sát | Mạng đứt (fail-closed) | Mạng đứt (fail-closed) |
 
+Bảng này chỉ so sánh ba topology **KVM** có sơ đồ trong `assets/`. Scenario 2–4 chạy trên **VMware Workstation** (Kali + Metasploitable + Windows 10, VMnet2/VMnet8) nên không có sơ đồ riêng ở đây — xem mục [Scenario 2](#scenario-2--ssh-authentication-attack-out-of-band-vmware), [Scenario 3](#scenario-3--web-attack-detection-bằng-signature-out-of-band-vmware) và [Scenario 4](#scenario-4--endpoint-windows-sysmon--elastic-defend-vmware).
+
 ## Architecture dành cho project (inline + containers)
 
 Lab dựng bằng container để nhẹ; chỉ có Security Onion là VM. Thiết kế dùng Security Onion như **một cái switch**: mỗi container cắm vào một cổng riêng của VM, nên mọi gói giữa hai container bất kỳ đều đi xuyên qua sensor.
